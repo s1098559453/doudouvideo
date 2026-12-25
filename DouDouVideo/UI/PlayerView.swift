@@ -483,11 +483,14 @@ struct PlayerView: View {
 final class PlayerControllerHolder: ObservableObject {
     weak var controller: AVPlayerViewController?
     private var pipController: AVPictureInPictureController?
+    private var pipLayer: AVPlayerLayer?
 
     func startPiP(player: AVPlayer) {
         if pipController == nil {
-            let source = AVPictureInPictureController.ContentSource(player: player)
-            pipController = AVPictureInPictureController(contentSource: source)
+            let layer = AVPlayerLayer(player: player)
+            layer.frame = CGRect(x: 0, y: 0, width: 16, height: 9)
+            pipLayer = layer
+            pipController = AVPictureInPictureController(playerLayer: layer)
             pipController?.canStartPictureInPictureAutomaticallyFromInline = true
         }
         pipController?.startPictureInPicture()

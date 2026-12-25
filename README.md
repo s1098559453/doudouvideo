@@ -17,12 +17,16 @@
 - Sideloadly / AltStore（Windows / macOS）
 - TrollStore（巨魔，支持的系统可直接安装）
 
+## 版本规则
+
+版本号从 `1.0.0` 开始，后续按 `1.0.1`、`1.0.2` 递增；发版时只需修改仓库根目录的 `VERSION` 文件并推送，云端会自动打出对应版本号的新 IPA 并创建 Release。
+
 ## 功能特性
 
-- **首页**：顶部搜索、轮播推荐、分类快捷入口、热播榜（带排名）、最新更新、为你推荐
+- **首页**：顶部搜索、轮播推荐（模糊背景 + 清晰海报，不拉伸）、分类快捷入口、热播榜（带排名）、最新更新、为你推荐
 - **频道**：电影 / 电视剧 / 综艺 / 动漫 / 短剧 / 纪录片 分类，子分类筛选，上拉加载更多
 - **详情页**：海报、评分、类型、年份、地区、主演、导演、简介展开、选集网格、播放线路切换、猜你喜欢
-- **播放页**：AVPlayer 原生控制条、画中画、自动下一集、选集面板、线路切换
+- **播放页**：应用内强制横屏（不依赖系统旋转），自定义进度条 / 播放暂停 / 上一集下一集 / 选集面板 / 线路切换 / 画中画 / 自动下一集 / 左右翻转横屏方向
 - **搜索**：关键词搜索、搜索历史、热门搜索
 - **我的**：我的收藏、观看历史、设置（线路切换 / 清空数据 / 关于）
 - **免费观看**：聚合公开网络影视资源，无需会员、无广告
@@ -50,8 +54,9 @@
 
 ```
 DouDouVideo/
-├── project.yml                     # XcodeGen 工程配置
-├── VERSION                         # 版本号（CI 读取）
+├── DouDouVideo.xcodeproj/          # 已提交的 Xcode 工程（含共享 Scheme）
+├── project.yml                     # XcodeGen 配置（可选，仅作参考）
+├── VERSION                         # 版本号（CI 读取，当前 1.0.0）
 ├── build_ipa.sh                    # Mac 本地一键出 IPA
 ├── ExportOptions.plist
 ├── DouDouVideo/
@@ -67,7 +72,7 @@ DouDouVideo/
 │   │   ├── HomeView.swift          # 首页
 │   │   ├── ChannelView.swift       # 频道
 │   │   ├── DetailView.swift        # 详情
-│   │   ├── PlayerView.swift        # 播放
+│   │   ├── PlayerView.swift        # 播放（应用内横屏）
 │   │   ├── SearchView.swift        # 搜索
 │   │   ├── ProfileView.swift       # 我的
 │   │   ├── SettingsView.swift      # 设置
@@ -75,19 +80,16 @@ DouDouVideo/
 │   │   └── Theme.swift             # 配色
 │   ├── Assets.xcassets/            # AppIcon / AccentColor
 │   └── Info.plist
+├── tools/
+│   ├── make_icon.py                # 生成 App 图标
+│   └── gen_xcodeproj.py            # 生成 Xcode 工程文件
 └── .github/workflows/build-ipa.yml # 云端编译并发布 IPA
 ```
 
 ## 本地开发（需要 Mac）
 
 ```bash
-# 1. 安装 XcodeGen
-brew install xcodegen
-
-# 2. 生成 Xcode 工程
-xcodegen generate
-
-# 3. 打开工程
+# 直接打开工程（无需安装 XcodeGen）
 open DouDouVideo.xcodeproj
 ```
 
@@ -110,7 +112,7 @@ DEVELOPMENT_TEAM=你的TeamID BUNDLE_ID=com.yourname.doudouvideo bash build_ipa.
 
 `.github/workflows/build-ipa.yml` 会在每次 push 到 `main` 或手动触发时：
 
-1. 在 `macos-26` 运行器上安装 XcodeGen 并生成工程
+1. 在 `macos-15-intel` 运行器上直接使用仓库内已提交的 `DouDouVideo.xcodeproj`
 2. `xcodebuild archive`（Release，无签名，iOS 15.0 部署目标）
 3. 打包 `DouDouVideo-x.y.z-unsigned.ipa`
 4. 上传 Actions Artifact 并创建 / 更新 GitHub Release

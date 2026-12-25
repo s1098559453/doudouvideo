@@ -103,7 +103,7 @@ struct HomeView: View {
                 }
             }
             .tabViewStyle(PageTabViewStyle(indexDisplayMode: .never))
-            .frame(height: 190)
+            .frame(height: 186)
             .padding(.horizontal, 16)
             .overlay(
                 HStack(spacing: 5) {
@@ -120,31 +120,78 @@ struct HomeView: View {
     }
 
     private func bannerCard(_ item: VideoItem) -> some View {
-        ZStack(alignment: .bottomLeading) {
+        ZStack {
+            // 模糊背景：避免竖版海报硬拉伸成横幅
             PosterImage(urlString: item.pic)
                 .frame(maxWidth: .infinity)
-                .frame(height: 190)
+                .frame(height: 186)
+                .blur(radius: 26)
+                .scaleEffect(1.25)
+                .opacity(0.75)
 
-            LinearGradient(
-                colors: [Color.clear, Color.black.opacity(0.85)],
-                startPoint: .center,
-                endPoint: .bottom
-            )
+            Color.black.opacity(0.35)
 
-            VStack(alignment: .leading, spacing: 4) {
-                Text(item.name)
-                    .font(.system(size: 18, weight: .bold))
+            HStack(spacing: 14) {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 6) {
+                        Text("免费")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(DDVTheme.accent)
+                            .clipShape(Capsule())
+                        if !item.remarks.isEmpty {
+                            Text(item.remarks)
+                                .font(.system(size: 11))
+                                .foregroundColor(.white.opacity(0.8))
+                                .lineLimit(1)
+                        }
+                    }
+
+                    Text(item.name)
+                        .font(.system(size: 20, weight: .heavy))
+                        .foregroundColor(.white)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+
+                    if !item.metaText.isEmpty {
+                        Text(item.metaText)
+                            .font(.system(size: 12))
+                            .foregroundColor(.white.opacity(0.75))
+                            .lineLimit(1)
+                    }
+
+                    HStack(spacing: 5) {
+                        Image(systemName: "play.fill")
+                            .font(.system(size: 10))
+                        Text("立即观看")
+                            .font(.system(size: 12, weight: .semibold))
+                    }
                     .foregroundColor(.white)
-                    .lineLimit(1)
-                Text("\(item.typeName) · \(item.remarks)")
-                    .font(.system(size: 12))
-                    .foregroundColor(.white.opacity(0.8))
-                    .lineLimit(1)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
+                    .background(DDVTheme.cardGradient)
+                    .clipShape(Capsule())
+                    .padding(.top, 2)
+                }
+
+                Spacer(minLength: 8)
+
+                // 清晰海报：保持原始竖版比例
+                PosterImage(urlString: item.pic)
+                    .frame(width: 96, height: 132)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .shadow(color: Color.black.opacity(0.45), radius: 10, x: 0, y: 6)
             }
-            .padding(14)
+            .padding(.horizontal, 16)
         }
-        .frame(height: 190)
+        .frame(height: 186)
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .stroke(Color.white.opacity(0.08), lineWidth: 1)
+        )
     }
 
     // MARK: - 分类快捷入口

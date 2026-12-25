@@ -3,6 +3,7 @@ name: Build unsigned IPA
 # 云端出未签名 IPA（不需要 Mac / Xcode）：
 #   push 到 main 或手动 workflow_dispatch → GitHub Actions (macOS) 编译 Release
 #   → 打包 IPA → 创建 GitHub Release 附 IPA
+# 工程文件已随仓库提交，无需 XcodeGen，构建更快。
 # 手机端在 Releases 页面直接下载最新 IPA，用爱思助手 / 轻松签 / Sideloadly / AltStore 自签安装。
 
 on:
@@ -16,23 +17,13 @@ permissions:
 jobs:
   build:
     runs-on: macos-15-intel
-    timeout-minutes: 40
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
       - uses: maxim-lobanov/setup-xcode@v1
         with:
           xcode-version: latest-stable
-
-      - name: Install XcodeGen
-        run: |
-          if ! command -v xcodegen >/dev/null 2>&1; then
-            brew install xcodegen
-          fi
-          xcodegen --version
-
-      - name: Generate Xcode project
-        run: xcodegen generate
 
       - name: Read version
         id: ver
@@ -75,19 +66,22 @@ jobs:
           V="${{ steps.ver.outputs.version }}"
           TAG="v$V"
           IPA="build/DouDouVideo-$V-unsigned.ipa"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$IPA" --clobber
-          else
-            gh release create "$TAG" "$IPA" \
-              --title "豆豆视频 v$V" \
-              --notes "豆豆视频 v${V}（未签名 IPA，用爱思助手 / 轻松签 / Sideloadly / AltStore 自签后安装）
+          NOTES=$(cat <<EOF
+          豆豆视频 v${V}（未签名 IPA，用爱思助手 / 轻松签 / Sideloadly / AltStore 自签后安装）
 
           - 原创设计，作者：曹逗逗
           - 腾讯视频 / 爱奇艺风格手机端布局：底部三栏、顶部搜索、轮播推荐、分类频道、热播榜、海报网格
-          - 影视详情页：评分、类型、年份、地区、主演、导演、简介、选集、播放线路、猜你喜欢
+          - 播放页应用内强制横屏，自定义进度条 / 选集 / 画中画 / 自动下一集
+          - 首页轮播改为模糊背景 + 清晰海报，不再拉伸
           - 免费播放：聚合公开网络影视资源，无需会员、无广告
-          - 支持全屏播放、画中画、自动下一集、收藏、观看历史、搜索记录
           - 内置多条免费线路可切换（暴风资源 / 无尽资源 / 最达资源）
-          - 兼容 iOS 15 - iOS 27，原生 SwiftUI + AVPlayer"
+          - 兼容 iOS 15 - iOS 27，原生 SwiftUI + AVPlayer
+          EOF
+          )
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$IPA" --clobber
+            gh release edit "$TAG" --notes "$NOTES"
+          else
+            gh release create "$TAG" "$IPA" --title "豆豆视频 v${V}" --notes "$NOTES"
           fi
           gh release view "$TAG" --json url -q .url

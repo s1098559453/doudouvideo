@@ -16,9 +16,8 @@ ARCHIVE="$BUILD_DIR/DouDouVideo.xcarchive"
 IPA_DIR="$BUILD_DIR/ipa"
 
 if [ ! -f "$PROJECT/project.pbxproj" ]; then
-  echo "==> 未找到 Xcode 工程，使用 XcodeGen 生成"
-  command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
-  xcodegen generate
+  echo "==> 未找到 Xcode 工程：请确认 DouDouVideo.xcodeproj 已随仓库检出"
+  exit 1
 fi
 
 rm -rf "$ARCHIVE" "$IPA_DIR"

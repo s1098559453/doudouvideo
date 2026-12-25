@@ -169,7 +169,7 @@ struct PlayerView: View {
 
             if AVPictureInPictureController.isPictureInPictureSupported() {
                 Button {
-                    holder.controller?.startPictureInPicture()
+                    holder.startPiP(player: model.player)
                     scheduleHide()
                 } label: {
                     Image(systemName: "pip.enter")
@@ -479,9 +479,19 @@ struct PlayerView: View {
     }
 }
 
-/// 持有 AVPlayerViewController 以调用画中画
+/// 持有播放控制器与画中画控制器
 final class PlayerControllerHolder: ObservableObject {
     weak var controller: AVPlayerViewController?
+    private var pipController: AVPictureInPictureController?
+
+    func startPiP(player: AVPlayer) {
+        if pipController == nil {
+            let source = AVPictureInPictureController.ContentSource(player: player)
+            pipController = AVPictureInPictureController(contentSource: source)
+            pipController?.canStartPictureInPictureAutomaticallyFromInline = true
+        }
+        pipController?.startPictureInPicture()
+    }
 }
 
 /// AVPlayer 播放逻辑

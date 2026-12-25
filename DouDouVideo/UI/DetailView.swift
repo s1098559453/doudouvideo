@@ -275,6 +275,7 @@ struct DetailView: View {
     @State private var danmaku: [DanmakuComment] = []
     @State private var danmakuTask: Int = 0
     @State private var episodesSorted = false
+    @State private var fullscreenActive = false
 
     private enum DetailSheet: String, Identifiable {
         case source
@@ -339,29 +340,25 @@ struct DetailView: View {
                         dismiss()
                     },
                     onFullscreen: {
-                        let resumeTime = inlineModel.currentTime
-                        inlineModel.player.pause()
+                        fullscreenActive = true
                         cover = .player(
                             PlaybackRequest(
                                 video: current,
                                 groupIndex: groupIndex,
                                 episodeIndex: episodeIndex,
-                                startTime: resumeTime
+                                startTime: inlineModel.currentTime
                             )
                         )
                     }
                 )
                 .frame(height: UIScreen.main.bounds.width * 9 / 16)
                 .fullScreenCover(item: $cover, onDismiss: {
-                    if inlineModel.player.currentItem == nil {
-                        playCurrent()
-                    } else {
-                        inlineModel.player.play()
-                    }
+                    fullscreenActive = false
                 }) { item in
                     switch item {
                     case .player(let request):
                         PlayerView(
+                            model: inlineModel,
                             video: request.video,
                             groupIndex: request.groupIndex,
                             episodeIndex: request.episodeIndex,
@@ -422,7 +419,9 @@ struct DetailView: View {
             Task { await load() }
         }
         .onDisappear {
-            inlineModel.stop()
+            if !fullscreenActive {
+                inlineModel.stop()
+            }
         }
         .sheet(item: $sheet) { item in
             switch item {
@@ -623,12 +622,10 @@ struct DetailView: View {
     // MARK: - 全部剧集面板
 
     private var orderedEpisodeIndices: [Int] {
-        if episodesSorted {
-            return episodes.indices.sorted {
-                episodes[$0].name.localizedStandardCompare(episodes[$1].name) == .orderedAscending
-            }
+        let sorted = Array(episodes.indices).sorted {
+            episodes[$0].name.localizedStandardCompare(episodes[$1].name) == .orderedAscending
         }
-        return Array(episodes.indices)
+        return episodesSorted ? Array(sorted.reversed()) : sorted
     }
 
     private var episodesSheet: some View {
@@ -643,9 +640,13 @@ struct DetailView: View {
                     Button {
                         episodesSorted.toggle()
                     } label: {
-                        Image(systemName: "arrow.up.arrow.down")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundColor(episodesSorted ? DDVTheme.accent : DDVTheme.textSecondary)
+                        HStack(spacing: 3) {
+                            Image(systemName: episodesSorted ? "arrow.down" : "arrow.up")
+                                .font(.system(size: 12, weight: .semibold))
+                            Text(episodesSorted ? "倒序" : "正序")
+                                .font(.system(size: 12, weight: .medium))
+                        }
+                        .foregroundColor(episodesSorted ? DDVTheme.accent : DDVTheme.textSecondary)
                     }
                     .buttonStyle(PlainButtonStyle())
 

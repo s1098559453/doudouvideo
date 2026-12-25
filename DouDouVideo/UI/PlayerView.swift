@@ -9,7 +9,7 @@ struct PlayerView: View {
 
     @EnvironmentObject private var history: HistoryStore
     @Environment(\.dismiss) private var dismiss
-    @StateObject private var model = PlayerModel()
+    @ObservedObject var model: PlayerModel
     @StateObject private var holder = PlayerControllerHolder()
 
     @State private var groupIndex: Int
@@ -36,7 +36,8 @@ struct PlayerView: View {
     @State private var danmakuFontSize: CGFloat = 14
     @State private var danmakuOpacity: Double = 0.9
 
-    init(video: VideoItem, groupIndex: Int, episodeIndex: Int, startTime: Double = 0, initialDanmaku: [DanmakuComment] = []) {
+    init(model: PlayerModel, video: VideoItem, groupIndex: Int, episodeIndex: Int, startTime: Double = 0, initialDanmaku: [DanmakuComment] = []) {
+        self.model = model
         self.video = video
         _groupIndex = State(initialValue: groupIndex)
         _episodeIndex = State(initialValue: episodeIndex)
@@ -110,11 +111,18 @@ struct PlayerView: View {
         .preferredColorScheme(.dark)
         .onAppear {
             activateAudioSession()
-            startPlayback()
+            if model.player.currentItem == nil {
+                startPlayback()
+            } else {
+                // 与小窗共用同一个播放器：直接续播，不重新加载
+                startTime = 0
+                sliderValue = model.currentTime
+                if model.duration > 0 {
+                    autoOriented = true
+                    rotation = model.presentationSize.height > model.presentationSize.width ? 0 : 90
+                }
+            }
             scheduleHide()
-        }
-        .onDisappear {
-            model.stop()
         }
         .onReceive(NotificationCenter.default.publisher(for: .AVPlayerItemDidPlayToEndTime)) { _ in
             playNext()
@@ -643,7 +651,11 @@ struct PlayerView: View {
 
     private func skipOutro() {
         guard model.duration > 5 else { return }
-        model.seek(to: max(model.duration - 4, 0))
+        if model.duration - model.currentTime < 120 {
+            playNext()
+        } else {
+            model.seek(to: min(model.currentTime + 85, model.duration - 2))
+        }
         scheduleHide()
     }
 

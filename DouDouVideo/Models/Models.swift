@@ -82,11 +82,9 @@ struct HistoryItem: Identifiable, Codable, Hashable {
 
 /// 分类子项
 struct CategorySub: Identifiable, Hashable {
-    var id: String { (base ?? "") + "\(type)" }
+    var id: String { name + "\(type)" }
     var name: String
     var type: Int
-    /// 固定接口线路（如 4K 专区固定走最达资源）；nil 表示跟随当前选中线路
-    var base: String? = nil
 }
 
 /// 分类分组
@@ -96,48 +94,8 @@ struct CategoryGroup: Identifiable, Hashable {
     var subs: [CategorySub]
 }
 
-/// 内置频道分类（对应资源站 type_id）
+/// 首页快捷入口（分组顺序在所有线路中保持一致）
 enum VideoCategories {
-    static let groups: [CategoryGroup] = [
-        CategoryGroup(title: "电影", subs: [
-            CategorySub(name: "动作片", type: 6),
-            CategorySub(name: "喜剧片", type: 7),
-            CategorySub(name: "爱情片", type: 8),
-            CategorySub(name: "科幻片", type: 9),
-            CategorySub(name: "恐怖片", type: 10),
-            CategorySub(name: "剧情片", type: 11),
-            CategorySub(name: "战争片", type: 12),
-            CategorySub(name: "动画电影", type: 39)
-        ]),
-        CategoryGroup(title: "电视剧", subs: [
-            CategorySub(name: "大陆剧", type: 13),
-            CategorySub(name: "欧美剧", type: 14),
-            CategorySub(name: "韩剧", type: 15),
-            CategorySub(name: "日剧", type: 16),
-            CategorySub(name: "港澳剧", type: 17),
-            CategorySub(name: "台湾剧", type: 18),
-            CategorySub(name: "泰剧", type: 19)
-        ]),
-        CategoryGroup(title: "综艺", subs: [
-            CategorySub(name: "大陆综艺", type: 25),
-            CategorySub(name: "日韩综艺", type: 26),
-            CategorySub(name: "港台综艺", type: 27),
-            CategorySub(name: "欧美综艺", type: 28)
-        ]),
-        CategoryGroup(title: "动漫", subs: [
-            CategorySub(name: "国产动漫", type: 29),
-            CategorySub(name: "日韩动漫", type: 30),
-            CategorySub(name: "欧美动漫", type: 31)
-        ]),
-        CategoryGroup(title: "短剧", subs: [
-            CategorySub(name: "短剧", type: 54)
-        ]),
-        CategoryGroup(title: "纪录片", subs: [
-            CategorySub(name: "纪录片", type: 20)
-        ])
-    ]
-
-    /// 首页快捷入口
     static let homeChips: [(title: String, groupIndex: Int)] = [
         ("电影", 0), ("电视剧", 1), ("综艺", 2), ("动漫", 3), ("短剧", 4), ("纪录片", 5)
     ]

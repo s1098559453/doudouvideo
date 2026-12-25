@@ -1,7 +1,10 @@
 import SwiftUI
+import Combine
 
 /// 频道页：分类 + 子分类 + 分类内搜索 + 海报网格 + 上拉加载更多
 struct ChannelView: View {
+    @EnvironmentObject private var router: AppRouter
+
     @State private var groupIndex: Int
     @State private var subIndex = 0
 
@@ -25,7 +28,8 @@ struct ChannelView: View {
     ]
 
     init(initialGroupIndex: Int = 0) {
-        let safe = min(max(initialGroupIndex, 0), VideoCategories.groups.count - 1)
+        let count = max(VideoAPI.categories.count, 1)
+        let safe = min(max(initialGroupIndex, 0), count - 1)
         _groupIndex = State(initialValue: safe)
     }
 
@@ -34,8 +38,12 @@ struct ChannelView: View {
         return max(90, (width - 32 - 20) / 3)
     }
 
+    private var groups: [CategoryGroup] {
+        VideoAPI.categories
+    }
+
     private var currentGroup: CategoryGroup {
-        VideoCategories.groups[min(groupIndex, VideoCategories.groups.count - 1)]
+        groups[min(groupIndex, groups.count - 1)]
     }
 
     private var currentSub: CategorySub {
@@ -48,25 +56,32 @@ struct ChannelView: View {
     }
 
     var body: some View {
-        NavigationView {
-            ZStack {
-                DDVTheme.background.ignoresSafeArea()
-                VStack(spacing: 0) {
-                    topTabs
-                    subTabs
-                    searchBar
-                    content
-                }
-            }
-            .navigationBarHidden(true)
-            .onAppear {
-                if !started {
-                    started = true
-                    Task { await reload() }
-                }
+        ZStack {
+            DDVTheme.background.ignoresSafeArea()
+            VStack(spacing: 0) {
+                topTabs
+                subTabs
+                searchBar
+                content
             }
         }
-        .navigationViewStyle(StackNavigationViewStyle())
+        .onAppear {
+            if !started {
+                started = true
+                applyPendingGroup(reloadAfter: false)
+                Task { await reload() }
+            } else {
+                applyPendingGroup(reloadAfter: true)
+            }
+        }
+        .onChange(of: router.channelGroup) { _ in
+            applyPendingGroup(reloadAfter: true)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .ddvSourceChanged)) { _ in
+            subIndex = 0
+            clearSearch()
+            Task { await reload() }
+        }
     }
 
     // MARK: - 顶部分类
@@ -74,7 +89,7 @@ struct ChannelView: View {
     private var topTabs: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 22) {
-                ForEach(VideoCategories.groups.indices, id: \.self) { index in
+                ForEach(groups.indices, id: \.self) { index in
                     Button {
                         guard index != groupIndex else { return }
                         groupIndex = index
@@ -83,7 +98,7 @@ struct ChannelView: View {
                         Task { await reload() }
                     } label: {
                         VStack(spacing: 5) {
-                            Text(VideoCategories.groups[index].title)
+                            Text(groups[index].title)
                                 .font(.system(size: index == groupIndex ? 18 : 15, weight: index == groupIndex ? .bold : .medium))
                                 .foregroundColor(index == groupIndex ? .white : DDVTheme.textSecondary)
                             Capsule()
@@ -183,7 +198,9 @@ struct ChannelView: View {
             ScrollView(showsIndicators: false) {
                 LazyVGrid(columns: columns, spacing: 14) {
                     ForEach(items) { item in
-                        NavigationLink(destination: DetailView(video: item)) {
+                        Button {
+                            router.detail = item
+                        } label: {
                             PosterCard(video: item, width: cardWidth)
                         }
                         .buttonStyle(PlainButtonStyle())
@@ -213,6 +230,7 @@ struct ChannelView: View {
                         .padding(.vertical, 18)
                 }
             }
+            .padding(.bottom, 96)
             .refreshable {
                 await reload()
             }
@@ -249,14 +267,16 @@ struct ChannelView: View {
 
                     LazyVGrid(columns: columns, spacing: 14) {
                         ForEach(scoped) { item in
-                            NavigationLink(destination: DetailView(video: item)) {
+                            Button {
+                                router.detail = item
+                            } label: {
                                 PosterCard(video: item, width: cardWidth)
                             }
                             .buttonStyle(PlainButtonStyle())
                         }
                     }
                     .padding(.horizontal, 16)
-                    .padding(.bottom, 24)
+                    .padding(.bottom, 96)
                 }
             }
         }
@@ -268,6 +288,18 @@ struct ChannelView: View {
         query = ""
         searched = false
         searchResults = []
+    }
+
+    private func applyPendingGroup(reloadAfter: Bool) {
+        guard let target = router.channelGroup else { return }
+        router.channelGroup = nil
+        guard target >= 0, target < groups.count, target != groupIndex else { return }
+        groupIndex = target
+        subIndex = 0
+        clearSearch()
+        if reloadAfter {
+            Task { await reload() }
+        }
     }
 
     private func scopedResults(_ results: [VideoItem]) -> [VideoItem] {
@@ -290,7 +322,7 @@ struct ChannelView: View {
         isSearching = true
         searched = true
         defer { isSearching = false }
-        if let result = try? await VideoAPI.search(keyword: trimmedQuery) {
+        if let result = try? await VideoAPI.search(keyword: trimmedQuery, bases: [VideoAPI.baseURL]) {
             searchResults = result.items
         } else {
             searchResults = []
@@ -311,7 +343,7 @@ struct ChannelView: View {
 
         let sub = currentSub
         do {
-            let result = try await VideoAPI.list(type: sub.type, page: 1, base: sub.base)
+            let result = try await VideoAPI.list(type: sub.type, page: 1)
             guard myID == requestID else { return }
             items = result.items
             page = result.page
@@ -337,7 +369,7 @@ struct ChannelView: View {
         let sub = currentSub
 
         do {
-            let result = try await VideoAPI.list(type: sub.type, page: nextPage, base: sub.base)
+            let result = try await VideoAPI.list(type: sub.type, page: nextPage)
             guard myID == requestID else { return }
             let existing = Set(items.map { $0.id })
             items.append(contentsOf: result.items.filter { !existing.contains($0.id) })
@@ -350,4 +382,8 @@ struct ChannelView: View {
             isLoading = false
         }
     }
+}
+
+extension Notification.Name {
+    static let ddvSourceChanged = Notification.Name("ddv.source.changed")
 }

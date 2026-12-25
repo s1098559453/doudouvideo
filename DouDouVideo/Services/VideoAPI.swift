@@ -3,24 +3,210 @@ import Foundation
 /// 内置免费资源线路
 enum APIPreset: String, CaseIterable, Identifiable {
     case bdzy = "https://api.apibdzy.com/api.php/provide/vod/"
-    case wujin = "https://api.wujinapi.me/api.php/provide/vod/"
-    case zuida = "https://api.zuidapi.com/api.php/provide/vod/"
+    case juliang = "https://api.juliang.live/api/provide/vod/"
+    case zy360 = "https://360zy.com/api.php/provide/vod/"
+    case modu = "https://caiji.moduapi.cc/api.php/provide/vod/"
 
     var id: String { rawValue }
 
     var name: String {
         switch self {
         case .bdzy: return "暴风资源"
-        case .wujin: return "无尽资源"
-        case .zuida: return "最达资源"
+        case .juliang: return "聚量资源"
+        case .zy360: return "360资源"
+        case .modu: return "魔都资源"
         }
     }
 
     var note: String {
         switch self {
         case .bdzy: return "推荐 · 资源全 · 支持搜索"
-        case .wujin: return "备用 · 线路稳定"
-        case .zuida: return "备用 · 更新快"
+        case .juliang: return "备用 · 线路稳定 · 支持搜索"
+        case .zy360: return "备用 · 更新快 · 支持搜索"
+        case .modu: return "备用 · 资源多 · 支持搜索"
+        }
+    }
+
+    /// 该线路的分类（各线路 type_id 不同）
+    var categories: [CategoryGroup] {
+        switch self {
+        case .bdzy:
+            return [
+                CategoryGroup(title: "电影", subs: [
+                    CategorySub(name: "动作片", type: 6),
+                    CategorySub(name: "喜剧片", type: 7),
+                    CategorySub(name: "爱情片", type: 8),
+                    CategorySub(name: "科幻片", type: 9),
+                    CategorySub(name: "恐怖片", type: 10),
+                    CategorySub(name: "剧情片", type: 11),
+                    CategorySub(name: "战争片", type: 12),
+                    CategorySub(name: "动画电影", type: 39)
+                ]),
+                CategoryGroup(title: "电视剧", subs: [
+                    CategorySub(name: "大陆剧", type: 13),
+                    CategorySub(name: "欧美剧", type: 14),
+                    CategorySub(name: "韩剧", type: 15),
+                    CategorySub(name: "日剧", type: 16),
+                    CategorySub(name: "港澳剧", type: 17),
+                    CategorySub(name: "台湾剧", type: 18),
+                    CategorySub(name: "泰剧", type: 19)
+                ]),
+                CategoryGroup(title: "综艺", subs: [
+                    CategorySub(name: "大陆综艺", type: 25),
+                    CategorySub(name: "日韩综艺", type: 26),
+                    CategorySub(name: "港台综艺", type: 27),
+                    CategorySub(name: "欧美综艺", type: 28)
+                ]),
+                CategoryGroup(title: "动漫", subs: [
+                    CategorySub(name: "国产动漫", type: 29),
+                    CategorySub(name: "日韩动漫", type: 30),
+                    CategorySub(name: "欧美动漫", type: 31)
+                ]),
+                CategoryGroup(title: "短剧", subs: [
+                    CategorySub(name: "短剧", type: 54)
+                ]),
+                CategoryGroup(title: "纪录片", subs: [
+                    CategorySub(name: "纪录片", type: 20)
+                ])
+            ]
+        case .juliang:
+            return [
+                CategoryGroup(title: "电影", subs: [
+                    CategorySub(name: "动作片", type: 101),
+                    CategorySub(name: "喜剧片", type: 102),
+                    CategorySub(name: "爱情片", type: 103),
+                    CategorySub(name: "科幻片", type: 104),
+                    CategorySub(name: "恐怖片", type: 105),
+                    CategorySub(name: "剧情片", type: 106),
+                    CategorySub(name: "战争片", type: 112),
+                    CategorySub(name: "动画片", type: 116)
+                ]),
+                CategoryGroup(title: "电视剧", subs: [
+                    CategorySub(name: "内地剧", type: 201),
+                    CategorySub(name: "香港剧", type: 202),
+                    CategorySub(name: "台湾剧", type: 203),
+                    CategorySub(name: "韩剧", type: 204),
+                    CategorySub(name: "日剧", type: 205),
+                    CategorySub(name: "欧美剧", type: 206),
+                    CategorySub(name: "东南亚剧", type: 207)
+                ]),
+                CategoryGroup(title: "综艺", subs: [
+                    CategorySub(name: "大陆综艺", type: 401),
+                    CategorySub(name: "香港综艺", type: 402),
+                    CategorySub(name: "台湾综艺", type: 403),
+                    CategorySub(name: "韩国综艺", type: 404),
+                    CategorySub(name: "日本综艺", type: 405),
+                    CategorySub(name: "欧美综艺", type: 406)
+                ]),
+                CategoryGroup(title: "动漫", subs: [
+                    CategorySub(name: "中国动漫", type: 301),
+                    CategorySub(name: "日本动漫", type: 302),
+                    CategorySub(name: "欧美动漫", type: 303),
+                    CategorySub(name: "韩国动漫", type: 304),
+                    CategorySub(name: "少儿动漫", type: 305),
+                    CategorySub(name: "动画电影", type: 306)
+                ]),
+                CategoryGroup(title: "短剧", subs: [
+                    CategorySub(name: "古装仙侠短剧", type: 501),
+                    CategorySub(name: "年代穿越短剧", type: 502),
+                    CategorySub(name: "脑洞悬疑短剧", type: 503),
+                    CategorySub(name: "现代都市短剧", type: 504),
+                    CategorySub(name: "女频恋爱短剧", type: 505),
+                    CategorySub(name: "反转爽剧", type: 506)
+                ]),
+                CategoryGroup(title: "纪录片", subs: [
+                    CategorySub(name: "纪录片", type: 115),
+                    CategorySub(name: "纪录剧集", type: 208)
+                ])
+            ]
+        case .zy360:
+            return [
+                CategoryGroup(title: "电影", subs: [
+                    CategorySub(name: "动作片", type: 6),
+                    CategorySub(name: "喜剧片", type: 7),
+                    CategorySub(name: "爱情片", type: 8),
+                    CategorySub(name: "科幻片", type: 9),
+                    CategorySub(name: "恐怖片", type: 10),
+                    CategorySub(name: "剧情片", type: 11),
+                    CategorySub(name: "战争片", type: 12),
+                    CategorySub(name: "惊悚片", type: 20),
+                    CategorySub(name: "悬疑片", type: 24)
+                ]),
+                CategoryGroup(title: "电视剧", subs: [
+                    CategorySub(name: "国产剧", type: 13),
+                    CategorySub(name: "香港剧", type: 14),
+                    CategorySub(name: "韩国剧", type: 15),
+                    CategorySub(name: "欧美剧", type: 16),
+                    CategorySub(name: "台湾剧", type: 30),
+                    CategorySub(name: "日本剧", type: 31),
+                    CategorySub(name: "海外剧", type: 32),
+                    CategorySub(name: "泰国剧", type: 33)
+                ]),
+                CategoryGroup(title: "综艺", subs: [
+                    CategorySub(name: "大陆综艺", type: 34),
+                    CategorySub(name: "港台综艺", type: 35),
+                    CategorySub(name: "日韩综艺", type: 36),
+                    CategorySub(name: "欧美综艺", type: 37)
+                ]),
+                CategoryGroup(title: "动漫", subs: [
+                    CategorySub(name: "国产动漫", type: 38),
+                    CategorySub(name: "欧美动漫", type: 39),
+                    CategorySub(name: "日韩动漫", type: 40)
+                ]),
+                CategoryGroup(title: "短剧", subs: [
+                    CategorySub(name: "爽文短剧", type: 46),
+                    CategorySub(name: "现代都市", type: 47),
+                    CategorySub(name: "脑洞悬疑", type: 48),
+                    CategorySub(name: "年代穿越", type: 49),
+                    CategorySub(name: "古装仙侠", type: 50),
+                    CategorySub(name: "反转爽剧", type: 51)
+                ]),
+                CategoryGroup(title: "纪录片", subs: [
+                    CategorySub(name: "纪录片", type: 27)
+                ])
+            ]
+        case .modu:
+            return [
+                CategoryGroup(title: "电影", subs: [
+                    CategorySub(name: "动作片", type: 10),
+                    CategorySub(name: "喜剧片", type: 11),
+                    CategorySub(name: "爱情片", type: 12),
+                    CategorySub(name: "科幻片", type: 13),
+                    CategorySub(name: "恐怖片", type: 14),
+                    CategorySub(name: "剧情片", type: 15),
+                    CategorySub(name: "战争片", type: 16),
+                    CategorySub(name: "惊悚片", type: 17)
+                ]),
+                CategoryGroup(title: "电视剧", subs: [
+                    CategorySub(name: "国产剧", type: 26),
+                    CategorySub(name: "香港剧", type: 27),
+                    CategorySub(name: "韩国剧", type: 28),
+                    CategorySub(name: "欧美剧", type: 29),
+                    CategorySub(name: "台湾剧", type: 30),
+                    CategorySub(name: "日本剧", type: 31),
+                    CategorySub(name: "海外剧", type: 32),
+                    CategorySub(name: "泰国剧", type: 33)
+                ]),
+                CategoryGroup(title: "综艺", subs: [
+                    CategorySub(name: "大陆综艺", type: 34),
+                    CategorySub(name: "港台综艺", type: 35),
+                    CategorySub(name: "日韩综艺", type: 36),
+                    CategorySub(name: "欧美综艺", type: 37)
+                ]),
+                CategoryGroup(title: "动漫", subs: [
+                    CategorySub(name: "国产动漫", type: 1),
+                    CategorySub(name: "日韩动漫", type: 2),
+                    CategorySub(name: "欧美动漫", type: 3),
+                    CategorySub(name: "港台动漫", type: 4),
+                    CategorySub(name: "动漫电影", type: 5)
+                ]),
+                CategoryGroup(title: "短剧", subs: [
+                    CategorySub(name: "短剧", type: 38)
+                ]),
+                CategoryGroup(title: "纪录片", subs: [
+                    CategorySub(name: "记录片", type: 24)
+                ])
+            ]
         }
     }
 }
@@ -48,6 +234,21 @@ enum VideoAPI {
         set { UserDefaults.standard.set(newValue, forKey: baseKey) }
     }
 
+    /// 当前选中线路的分类
+    static var categories: [CategoryGroup] {
+        APIPreset(rawValue: baseURL)?.categories ?? APIPreset.bdzy.categories
+    }
+
+    /// 当前线路的电影子分类（用于相关推荐）
+    static var movieType: Int? {
+        categories.first(where: { $0.title == "电影" })?.subs.first?.type
+    }
+
+    /// 当前线路的电视剧子分类（用于热播榜）
+    static var tvType: Int? {
+        categories.first(where: { $0.title == "电视剧" })?.subs.first?.type
+    }
+
     struct ListResult {
         var items: [VideoItem]
         var page: Int
@@ -62,18 +263,21 @@ enum VideoAPI {
         return try await requestList(query: query, base: base)
     }
 
-    /// 聚合全部线路搜索：当前线路优先，其它线路兜底；不忽略关键词的源做本地过滤
-    static func search(keyword: String, page: Int = 1) async throws -> ListResult {
+    /// 搜索：默认聚合全部线路（当前线路优先）；可传 bases 限定线路
+    static func search(keyword: String, page: Int = 1, bases: [String]? = nil) async throws -> ListResult {
         let trimmed = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             return ListResult(items: [], page: 1, pageCount: 1)
         }
 
         let selected = baseURL
-        var ordered: [String] = [selected]
-        for preset in APIPreset.allCases where preset.rawValue != selected {
-            ordered.append(preset.rawValue)
+        let requested = bases ?? APIPreset.allCases.map { $0.rawValue }
+        var ordered: [String] = []
+        if requested.contains(selected) { ordered.append(selected) }
+        for base in requested where !ordered.contains(base) {
+            ordered.append(base)
         }
+        if ordered.isEmpty { ordered = [selected] }
 
         var resultsByBase: [String: [VideoItem]] = [:]
         await withTaskGroup(of: (String, [VideoItem]).self) { group in

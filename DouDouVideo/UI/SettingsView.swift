@@ -110,6 +110,7 @@ struct SettingsView: View {
     private func selectPreset(_ preset: APIPreset) {
         selectedBase = preset.rawValue
         VideoAPI.baseURL = preset.rawValue
+        NotificationCenter.default.post(name: .ddvSourceChanged, object: nil)
         Task { await store.loadHome(force: true) }
     }
 

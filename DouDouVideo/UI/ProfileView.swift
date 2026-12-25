@@ -4,6 +4,7 @@ import SwiftUI
 struct ProfileView: View {
     @EnvironmentObject private var favorites: FavoritesStore
     @EnvironmentObject private var history: HistoryStore
+    @EnvironmentObject private var router: AppRouter
 
     var body: some View {
         NavigationView {
@@ -25,7 +26,7 @@ struct ProfileView: View {
                         settingsLink
                     }
                     .padding(.top, 12)
-                    .padding(.bottom, 30)
+                    .padding(.bottom, 96)
                 }
             }
             .navigationBarHidden(true)
@@ -98,7 +99,9 @@ struct ProfileView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {
                     ForEach(history.items.prefix(12)) { item in
-                        NavigationLink(destination: DetailView(video: item.video)) {
+                        Button {
+                            router.detail = item.video
+                        } label: {
                             PosterCard(video: item.video, width: 104)
                         }
                         .buttonStyle(PlainButtonStyle())
@@ -118,7 +121,9 @@ struct ProfileView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {
                     ForEach(favorites.videos.prefix(12)) { video in
-                        NavigationLink(destination: DetailView(video: video)) {
+                        Button {
+                            router.detail = video
+                        } label: {
                             PosterCard(video: video, width: 104)
                         }
                         .buttonStyle(PlainButtonStyle())

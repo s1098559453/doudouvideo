@@ -20,8 +20,8 @@ final class VideoStore: ObservableObject {
         defer { isLoading = false }
 
         let latestRes = try? await VideoAPI.list(type: nil, page: 1)
-        let hotRes = try? await VideoAPI.list(type: 13, page: 1)
-        let recRes = try? await VideoAPI.list(type: 6, page: 1)
+        let hotRes = try? await VideoAPI.list(type: VideoAPI.tvType, page: 1)
+        let recRes = try? await VideoAPI.list(type: VideoAPI.movieType, page: 1)
 
         latest = latestRes?.items ?? []
         hot = hotRes?.items ?? []

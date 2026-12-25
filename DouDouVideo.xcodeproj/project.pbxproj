@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		EE632A7481F97D396FBA1B77 /* AppRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0753D99CAE2A365056933AE /* AppRouter.swift */; };
 		5DB4748293C60AB10310C60B /* DouDouVideoApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = E49FA6ECC3D41459B9B16CD9 /* DouDouVideoApp.swift */; };
 		FD92B07059F498B168A0FC5D /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F47F34294C2BF744314F89D /* Models.swift */; };
 		F41098BFA31A895B232B8CD4 /* FavoritesStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7B40C61FE9E6303D8161420 /* FavoritesStore.swift */; };
@@ -28,6 +29,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		D0753D99CAE2A365056933AE /* AppRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppRouter.swift; sourceTree = "<group>"; };
 		E49FA6ECC3D41459B9B16CD9 /* DouDouVideoApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DouDouVideoApp.swift; sourceTree = "<group>"; };
 		8F47F34294C2BF744314F89D /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		B7B40C61FE9E6303D8161420 /* FavoritesStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoritesStore.swift; sourceTree = "<group>"; };
@@ -85,6 +87,7 @@
 		D1D0524B025E57AFFF263442 /* App */ = {
 			isa = PBXGroup;
 			children = (
+				D0753D99CAE2A365056933AE /* AppRouter.swift */,
 				E49FA6ECC3D41459B9B16CD9 /* DouDouVideoApp.swift */,
 			);
 			path = App;
@@ -205,6 +208,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				EE632A7481F97D396FBA1B77 /* AppRouter.swift in Sources */,
 				5DB4748293C60AB10310C60B /* DouDouVideoApp.swift in Sources */,
 				FD92B07059F498B168A0FC5D /* Models.swift in Sources */,
 				F41098BFA31A895B232B8CD4 /* FavoritesStore.swift in Sources */,
@@ -288,7 +292,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.3;
+				MARKETING_VERSION = 1.0.4;
 				PRODUCT_BUNDLE_IDENTIFIER = com.doudou.video;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -313,7 +317,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.3;
+				MARKETING_VERSION = 1.0.4;
 				PRODUCT_BUNDLE_IDENTIFIER = com.doudou.video;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;

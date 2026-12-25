@@ -12,6 +12,7 @@ struct SearchView: View {
     @State private var searched = false
     @State private var errorMessage: String?
     @State private var keywords: [String] = []
+    @State private var selectedDetail: VideoItem?
     @FocusState private var focused: Bool
 
     private let historyKey = "ddv.search.keywords"
@@ -54,6 +55,9 @@ struct SearchView: View {
         .onAppear {
             loadKeywords()
             focused = true
+        }
+        .fullScreenCover(item: $selectedDetail) { item in
+            DetailView(video: item)
         }
     }
 
@@ -211,7 +215,9 @@ struct SearchView: View {
 
             LazyVGrid(columns: columns, spacing: 14) {
                 ForEach(results) { item in
-                    NavigationLink(destination: DetailView(video: item)) {
+                    Button {
+                        selectedDetail = item
+                    } label: {
                         PosterCard(video: item, width: cardWidth)
                     }
                     .buttonStyle(PlainButtonStyle())

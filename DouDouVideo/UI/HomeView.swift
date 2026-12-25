@@ -3,6 +3,7 @@ import SwiftUI
 /// 首页：搜索、轮播、分类、热播榜、最新更新、为你推荐
 struct HomeView: View {
     @EnvironmentObject private var store: VideoStore
+    @EnvironmentObject private var router: AppRouter
 
     @State private var bannerIndex = 0
     private let bannerTimer = Timer.publish(every: 4, on: .main, in: .common).autoconnect()
@@ -18,47 +19,43 @@ struct HomeView: View {
     }
 
     var body: some View {
-        NavigationView {
-            ZStack {
-                DDVTheme.background.ignoresSafeArea()
+        ZStack {
+            DDVTheme.background.ignoresSafeArea()
 
-                ScrollView(showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: 18) {
-                        topBar
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 18) {
+                    topBar
 
-                        if store.isLoading && store.latest.isEmpty {
-                            LoadingView(text: "正在加载精彩内容…")
-                        } else if let message = store.errorMessage, store.latest.isEmpty {
-                            ErrorView(message: message) {
-                                Task { await store.loadHome(force: true) }
-                            }
-                        } else {
-                            banner
-                            categoryChips
-                            hotSection
-                            latestSection
-                            recommendSection
+                    if store.isLoading && store.latest.isEmpty {
+                        LoadingView(text: "正在加载精彩内容…")
+                    } else if let message = store.errorMessage, store.latest.isEmpty {
+                        ErrorView(message: message) {
+                            Task { await store.loadHome(force: true) }
                         }
+                    } else {
+                        banner
+                        categoryChips
+                        hotSection
+                        latestSection
+                        recommendSection
                     }
-                    .padding(.top, 8)
-                    .padding(.bottom, 26)
                 }
-                .refreshable {
-                    await store.loadHome(force: true)
-                }
+                .padding(.top, 8)
+                .padding(.bottom, 96)
             }
-            .navigationBarHidden(true)
-            .onAppear {
-                Task { await store.loadHome() }
-            }
-            .onReceive(bannerTimer) { _ in
-                guard store.featured.count > 1 else { return }
-                withAnimation(.easeInOut(duration: 0.35)) {
-                    bannerIndex = (bannerIndex + 1) % store.featured.count
-                }
+            .refreshable {
+                await store.loadHome(force: true)
             }
         }
-        .navigationViewStyle(StackNavigationViewStyle())
+        .onAppear {
+            Task { await store.loadHome() }
+        }
+        .onReceive(bannerTimer) { _ in
+            guard store.featured.count > 1 else { return }
+            withAnimation(.easeInOut(duration: 0.35)) {
+                bannerIndex = (bannerIndex + 1) % store.featured.count
+            }
+        }
     }
 
     // MARK: - 顶部
@@ -69,7 +66,9 @@ struct HomeView: View {
                 .font(.system(size: 22, weight: .heavy))
                 .foregroundColor(.white)
 
-            NavigationLink(destination: SearchView()) {
+            Button {
+                router.showSearch = true
+            } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass")
                         .foregroundColor(DDVTheme.textSecondary)
@@ -95,7 +94,9 @@ struct HomeView: View {
         if !store.featured.isEmpty {
             TabView(selection: $bannerIndex) {
                 ForEach(store.featured.indices, id: \.self) { index in
-                    NavigationLink(destination: DetailView(video: store.featured[index])) {
+                    Button {
+                        router.detail = store.featured[index]
+                    } label: {
                         bannerCard(store.featured[index])
                     }
                     .buttonStyle(PlainButtonStyle())
@@ -201,7 +202,12 @@ struct HomeView: View {
             HStack(spacing: 10) {
                 ForEach(VideoCategories.homeChips.indices, id: \.self) { index in
                     let chip = VideoCategories.homeChips[index]
-                    NavigationLink(destination: ChannelView(initialGroupIndex: chip.groupIndex)) {
+                    Button {
+                        router.channelGroup = chip.groupIndex
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            router.tab = 1
+                        }
+                    } label: {
                         Text(chip.title)
                             .font(.system(size: 13, weight: .medium))
                             .foregroundColor(.white)
@@ -227,7 +233,9 @@ struct HomeView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 10) {
                         ForEach(store.hot.prefix(10).indices, id: \.self) { index in
-                            NavigationLink(destination: DetailView(video: store.hot[index])) {
+                            Button {
+                                router.detail = store.hot[index]
+                            } label: {
                                 PosterCard(video: store.hot[index], width: 104, rank: index + 1)
                             }
                             .buttonStyle(PlainButtonStyle())
@@ -248,7 +256,9 @@ struct HomeView: View {
                 SectionHeader(title: "最新更新", subtitle: "每日更新")
                 LazyVGrid(columns: columns, spacing: 14) {
                     ForEach(store.latest.prefix(12)) { item in
-                        NavigationLink(destination: DetailView(video: item)) {
+                        Button {
+                            router.detail = item
+                        } label: {
                             PosterCard(video: item, width: cardWidth)
                         }
                         .buttonStyle(PlainButtonStyle())
@@ -268,7 +278,9 @@ struct HomeView: View {
                 SectionHeader(title: "为你推荐", subtitle: "猜你喜欢")
                 LazyVGrid(columns: columns, spacing: 14) {
                     ForEach(store.recommended.prefix(12)) { item in
-                        NavigationLink(destination: DetailView(video: item)) {
+                        Button {
+                            router.detail = item
+                        } label: {
                             PosterCard(video: item, width: cardWidth)
                         }
                         .buttonStyle(PlainButtonStyle())

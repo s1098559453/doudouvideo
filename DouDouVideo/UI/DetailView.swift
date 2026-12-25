@@ -21,6 +21,7 @@ struct DetailView: View {
     @State private var showFullDesc = false
     @State private var related: [VideoItem] = []
     @State private var playing: PlaybackRequest?
+    @State private var selectedRelated: VideoItem?
 
     private let columns = [
         GridItem(.flexible(), spacing: 10),
@@ -79,6 +80,14 @@ struct DetailView: View {
             }
         }
         .navigationBarHidden(true)
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 30)
+                .onEnded { value in
+                    if value.translation.width > 90 && abs(value.translation.height) < 70 {
+                        dismiss()
+                    }
+                }
+        )
         .onAppear {
             Task { await load() }
         }
@@ -89,6 +98,9 @@ struct DetailView: View {
                 episodeIndex: request.episodeIndex
             )
             .environmentObject(history)
+        }
+        .fullScreenCover(item: $selectedRelated) { item in
+            DetailView(video: item)
         }
     }
 
@@ -339,7 +351,9 @@ struct DetailView: View {
 
             LazyVGrid(columns: columns, spacing: 14) {
                 ForEach(related) { item in
-                    NavigationLink(destination: DetailView(video: item)) {
+                    Button {
+                        selectedRelated = item
+                    } label: {
                         PosterCard(video: item, width: cardWidth)
                     }
                     .buttonStyle(PlainButtonStyle())
@@ -364,7 +378,7 @@ struct DetailView: View {
         }
 
         if related.isEmpty {
-            let result = try? await VideoAPI.list(type: 6, page: 1)
+            let result = try? await VideoAPI.list(type: VideoAPI.movieType, page: 1)
             if let items = result?.items {
                 related = Array(items.filter { $0.id != video.id }.prefix(6))
             }

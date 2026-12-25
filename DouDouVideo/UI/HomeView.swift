@@ -67,7 +67,7 @@ struct HomeView: View {
                 .foregroundColor(.white)
 
             Button {
-                router.showSearch = true
+                router.openSearch()
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass")
@@ -95,7 +95,7 @@ struct HomeView: View {
             TabView(selection: $bannerIndex) {
                 ForEach(store.featured.indices, id: \.self) { index in
                     Button {
-                        router.detail = store.featured[index]
+                        router.openDetail(store.featured[index])
                     } label: {
                         bannerCard(store.featured[index])
                     }
@@ -234,7 +234,7 @@ struct HomeView: View {
                     HStack(spacing: 10) {
                         ForEach(store.hot.prefix(10).indices, id: \.self) { index in
                             Button {
-                                router.detail = store.hot[index]
+                                router.openDetail(store.hot[index])
                             } label: {
                                 PosterCard(video: store.hot[index], width: 104, rank: index + 1)
                             }
@@ -257,7 +257,7 @@ struct HomeView: View {
                 LazyVGrid(columns: columns, spacing: 14) {
                     ForEach(store.latest.prefix(12)) { item in
                         Button {
-                            router.detail = item
+                            router.openDetail(item)
                         } label: {
                             PosterCard(video: item, width: cardWidth)
                         }
@@ -279,7 +279,7 @@ struct HomeView: View {
                 LazyVGrid(columns: columns, spacing: 14) {
                     ForEach(store.recommended.prefix(12)) { item in
                         Button {
-                            router.detail = item
+                            router.openDetail(item)
                         } label: {
                             PosterCard(video: item, width: cardWidth)
                         }

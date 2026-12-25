@@ -58,6 +58,8 @@ struct SearchView: View {
         }
         .fullScreenCover(item: $selectedDetail) { item in
             DetailView(video: item)
+                .environmentObject(favorites)
+                .environmentObject(history)
         }
     }
 

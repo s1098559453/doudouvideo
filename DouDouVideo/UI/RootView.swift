@@ -28,11 +28,17 @@ struct RootView: View {
         .environmentObject(favorites)
         .environmentObject(history)
         .environmentObject(router)
-        .fullScreenCover(item: $router.detail) { video in
-            DetailView(video: video)
-        }
-        .fullScreenCover(isPresented: $router.showSearch) {
-            SearchView()
+        .fullScreenCover(item: $router.cover) { cover in
+            switch cover {
+            case .detail(let video):
+                DetailView(video: video)
+                    .environmentObject(favorites)
+                    .environmentObject(history)
+            case .search:
+                SearchView()
+                    .environmentObject(favorites)
+                    .environmentObject(history)
+            }
         }
     }
 

@@ -20,8 +20,19 @@ struct DetailView: View {
     @State private var groupIndex = 0
     @State private var showFullDesc = false
     @State private var related: [VideoItem] = []
-    @State private var playing: PlaybackRequest?
-    @State private var selectedRelated: VideoItem?
+    @State private var cover: DetailCover?
+
+    private enum DetailCover: Identifiable {
+        case player(PlaybackRequest)
+        case related(VideoItem)
+
+        var id: String {
+            switch self {
+            case .player(let request): return "player-\(request.id.uuidString)"
+            case .related(let video): return "related-\(video.id)"
+            }
+        }
+    }
 
     private let columns = [
         GridItem(.flexible(), spacing: 10),
@@ -91,16 +102,20 @@ struct DetailView: View {
         .onAppear {
             Task { await load() }
         }
-        .fullScreenCover(item: $playing) { request in
-            PlayerView(
-                video: request.video,
-                groupIndex: request.groupIndex,
-                episodeIndex: request.episodeIndex
-            )
-            .environmentObject(history)
-        }
-        .fullScreenCover(item: $selectedRelated) { item in
-            DetailView(video: item)
+        .fullScreenCover(item: $cover) { item in
+            switch item {
+            case .player(let request):
+                PlayerView(
+                    video: request.video,
+                    groupIndex: request.groupIndex,
+                    episodeIndex: request.episodeIndex
+                )
+                .environmentObject(history)
+            case .related(let video):
+                DetailView(video: video)
+                    .environmentObject(favorites)
+                    .environmentObject(history)
+            }
         }
     }
 
@@ -320,11 +335,11 @@ struct DetailView: View {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 68), spacing: 8)], spacing: 8) {
                     ForEach(currentEpisodes.indices, id: \.self) { index in
                         Button {
-                            playing = PlaybackRequest(
+                            cover = .player(PlaybackRequest(
                                 video: current,
                                 groupIndex: min(groupIndex, groups.count - 1),
                                 episodeIndex: index
-                            )
+                            ))
                         } label: {
                             Text(currentEpisodes[index].name)
                                 .font(.system(size: 12, weight: .medium))
@@ -352,7 +367,7 @@ struct DetailView: View {
             LazyVGrid(columns: columns, spacing: 14) {
                 ForEach(related) { item in
                     Button {
-                        selectedRelated = item
+                        cover = .related(item)
                     } label: {
                         PosterCard(video: item, width: cardWidth)
                     }
@@ -402,6 +417,6 @@ struct DetailView: View {
             index = fourK
         }
 
-        playing = PlaybackRequest(video: current, groupIndex: safeGroup, episodeIndex: index)
+        cover = .player(PlaybackRequest(video: current, groupIndex: safeGroup, episodeIndex: index))
     }
 }

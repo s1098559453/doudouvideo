@@ -100,7 +100,7 @@ struct ProfileView: View {
                 HStack(spacing: 10) {
                     ForEach(history.items.prefix(12)) { item in
                         Button {
-                            router.detail = item.video
+                            router.openDetail(item.video)
                         } label: {
                             PosterCard(video: item.video, width: 104)
                         }
@@ -122,7 +122,7 @@ struct ProfileView: View {
                 HStack(spacing: 10) {
                     ForEach(favorites.videos.prefix(12)) { video in
                         Button {
-                            router.detail = video
+                            router.openDetail(video)
                         } label: {
                             PosterCard(video: video, width: 104)
                         }

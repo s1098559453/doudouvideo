@@ -199,7 +199,7 @@ struct ChannelView: View {
                 LazyVGrid(columns: columns, spacing: 14) {
                     ForEach(items) { item in
                         Button {
-                            router.detail = item
+                            router.openDetail(item)
                         } label: {
                             PosterCard(video: item, width: cardWidth)
                         }
@@ -268,7 +268,7 @@ struct ChannelView: View {
                     LazyVGrid(columns: columns, spacing: 14) {
                         ForEach(scoped) { item in
                             Button {
-                                router.detail = item
+                                router.openDetail(item)
                             } label: {
                                 PosterCard(video: item, width: cardWidth)
                             }

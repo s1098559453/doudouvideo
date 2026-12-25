@@ -1,0 +1,42 @@
+[
+  {
+    "id": "builtin-cctv",
+    "name": "央视频道",
+    "url": "https://raw.githubusercontent.com/fanmingming/live/main/tv/m3u/index.m3u",
+    "category": "央视高清",
+    "note": "CCTV 全套高清直播",
+    "isBuiltin": true
+  },
+  {
+    "id": "builtin-itv",
+    "name": "综合直播",
+    "url": "https://raw.githubusercontent.com/fanmingming/live/main/tv/m3u/itv.m3u",
+    "category": "卫视综合",
+    "note": "央视与卫视综合频道",
+    "isBuiltin": true
+  },
+  {
+    "id": "builtin-gather",
+    "name": "咪咕聚源",
+    "url": "https://raw.githubusercontent.com/YanG-1989/m3u/main/Gather.m3u",
+    "category": "聚合源",
+    "note": "多线路聚合，高清稳定",
+    "isBuiltin": true
+  },
+  {
+    "id": "builtin-cn",
+    "name": "中国大陆",
+    "url": "https://iptv-org.github.io/iptv/countries/cn.m3u",
+    "category": "iptv-org",
+    "note": "iptv-org 公开频道列表",
+    "isBuiltin": true
+  },
+  {
+    "id": "builtin-zho",
+    "name": "全球中文",
+    "url": "https://iptv-org.github.io/iptv/languages/zho.m3u",
+    "category": "iptv-org",
+    "note": "全球中文频道",
+    "isBuiltin": true
+  }
+]

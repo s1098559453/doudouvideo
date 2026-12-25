@@ -80,7 +80,7 @@ jobs:
           else
             gh release create "$TAG" "$IPA" \
               --title "豆豆视频 v$V" \
-              --notes "豆豆视频 v$V（未签名 IPA，用爱思助手 / 轻松签 / Sideloadly / AltStore 自签后安装）
+              --notes "豆豆视频 v${V}（未签名 IPA，用爱思助手 / 轻松签 / Sideloadly / AltStore 自签后安装）
 
           - 原创设计，作者：曹逗逗
           - 腾讯视频 / 爱奇艺风格手机端布局：底部三栏、顶部搜索、轮播推荐、分类频道、热播榜、海报网格

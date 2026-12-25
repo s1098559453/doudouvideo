@@ -1,93 +1,90 @@
 import SwiftUI
 
-/// 全局频道搜索
+/// 搜索页：搜索框、历史记录、热门推荐、结果网格
 struct SearchView: View {
-    @EnvironmentObject private var sourceManager: SourceManager
     @EnvironmentObject private var favorites: FavoritesStore
     @EnvironmentObject private var history: HistoryStore
     @Environment(\.dismiss) private var dismiss
 
     @State private var query = ""
-    @State private var playingChannel: Channel?
-    @State private var loadedAll = false
+    @State private var results: [VideoItem] = []
+    @State private var isSearching = false
+    @State private var searched = false
+    @State private var errorMessage: String?
+    @State private var keywords: [String] = []
+    @FocusState private var focused: Bool
 
-    private var allChannels: [Channel] {
-        sourceManager.sources.flatMap { sourceManager.channels(for: $0) }
-    }
+    private let historyKey = "ddv.search.keywords"
+    private let hotKeywords = ["庆余年", "长相思", "狂飙", "三体", "繁花", "沧元图", "斗破苍穹", "热辣滚烫", "与凤行"]
 
-    private var results: [Channel] {
-        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !q.isEmpty else { return [] }
-        let matched = allChannels.filter {
-            $0.name.localizedCaseInsensitiveContains(q) || $0.group.localizedCaseInsensitiveContains(q)
-        }
-        return Array(matched.prefix(200))
+    private let columns = [
+        GridItem(.flexible(), spacing: 10),
+        GridItem(.flexible(), spacing: 10),
+        GridItem(.flexible(), spacing: 10)
+    ]
+
+    private var cardWidth: CGFloat {
+        let width = UIScreen.main.bounds.width
+        return max(90, (width - 32 - 20) / 3)
     }
 
     var body: some View {
         ZStack {
             DDVTheme.background.ignoresSafeArea()
-            VStack(spacing: 12) {
+
+            VStack(spacing: 0) {
                 searchHeader
 
-                if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    hintView
+                if !searched && results.isEmpty {
+                    historyView
+                } else if isSearching && results.isEmpty {
+                    LoadingView(text: "正在搜索…")
+                } else if let message = errorMessage, results.isEmpty {
+                    ErrorView(message: message) {
+                        Task { await performSearch(query) }
+                    }
                 } else if results.isEmpty {
-                    VStack(spacing: 10) {
-                        Image(systemName: "magnifyingglass")
-                            .font(.system(size: 34))
-                            .foregroundColor(DDVTheme.textSecondary)
-                        Text("没有找到匹配的频道")
-                            .font(.system(size: 14))
-                            .foregroundColor(DDVTheme.textSecondary)
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    emptyView
                 } else {
-                    ScrollView(showsIndicators: false) {
-                        LazyVStack(spacing: 8) {
-                            ForEach(results) { channel in
-                                resultRow(channel)
-                            }
-                        }
-                        .padding(.horizontal, 16)
-                        .padding(.bottom, 24)
-                    }
+                    resultsView
                 }
             }
         }
+        .navigationBarHidden(true)
         .onAppear {
-            if !loadedAll {
-                loadedAll = true
-                Task {
-                    for source in sourceManager.sources where sourceManager.channels(for: source).isEmpty {
-                        await sourceManager.loadChannels(for: source)
-                    }
-                }
-            }
-        }
-        .fullScreenCover(item: $playingChannel) { channel in
-            PlayerView(channel: channel)
-                .environmentObject(favorites)
-                .environmentObject(history)
+            loadKeywords()
+            focused = true
         }
     }
+
+    // MARK: - 搜索框
 
     private var searchHeader: some View {
         HStack(spacing: 10) {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass")
                     .foregroundColor(DDVTheme.textSecondary)
+
                 TextField("", text: $query)
+                    .focused($focused)
                     .placeholder(when: query.isEmpty) {
-                        Text("搜索全部频道")
+                        Text("搜索电影、电视剧、综艺")
                             .foregroundColor(DDVTheme.textSecondary)
                     }
                     .foregroundColor(.white)
                     .autocapitalization(.none)
                     .disableAutocorrection(true)
+                    .submitLabel(.search)
+                    .onSubmit {
+                        Task { await performSearch(query) }
+                    }
+
                 if !query.isEmpty {
                     Button {
                         query = ""
+                        results = []
+                        searched = false
+                        errorMessage = nil
                     } label: {
                         Image(systemName: "xmark.circle.fill")
                             .foregroundColor(DDVTheme.textSecondary)
@@ -99,75 +96,163 @@ struct SearchView: View {
             .padding(.horizontal, 12)
             .frame(height: 40)
             .background(DDVTheme.surface)
-            .cornerRadius(10)
+            .cornerRadius(20)
 
             Button("取消") {
                 dismiss()
             }
-            .foregroundColor(DDVTheme.accent)
+            .font(.system(size: 14, weight: .medium))
+            .foregroundColor(DDVTheme.textSecondary)
             .buttonStyle(PlainButtonStyle())
         }
         .padding(.horizontal, 16)
-        .padding(.top, 12)
+        .padding(.top, 10)
+        .padding(.bottom, 8)
     }
 
-    private var hintView: some View {
+    // MARK: - 搜索历史 / 热门
+
+    private var historyView: some View {
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 18) {
+                if !keywords.isEmpty {
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            Text("搜索历史")
+                                .font(.system(size: 15, weight: .bold))
+                                .foregroundColor(.white)
+                            Spacer()
+                            Button {
+                                keywords = []
+                                saveKeywords()
+                            } label: {
+                                Image(systemName: "trash")
+                                    .font(.system(size: 13))
+                                    .foregroundColor(DDVTheme.textSecondary)
+                            }
+                            .buttonStyle(PlainButtonStyle())
+                        }
+                        .padding(.horizontal, 16)
+
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(keywords, id: \.self) { word in
+                                    Button {
+                                        query = word
+                                        Task { await performSearch(word) }
+                                    } label: {
+                                        Text(word)
+                                            .font(.system(size: 13))
+                                            .foregroundColor(.white)
+                                            .padding(.horizontal, 12)
+                                            .frame(height: 30)
+                                            .background(DDVTheme.surface)
+                                            .cornerRadius(15)
+                                    }
+                                    .buttonStyle(PlainButtonStyle())
+                                }
+                            }
+                            .padding(.horizontal, 16)
+                        }
+                    }
+                }
+
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("热门搜索")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 16)
+
+                    LazyVGrid(columns: columns, spacing: 10) {
+                        ForEach(hotKeywords, id: \.self) { word in
+                            Button {
+                                query = word
+                                Task { await performSearch(word) }
+                            } label: {
+                                Text(word)
+                                    .font(.system(size: 13))
+                                    .foregroundColor(.white)
+                                    .lineLimit(1)
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: 34)
+                                    .background(DDVTheme.surface)
+                                    .cornerRadius(8)
+                            }
+                            .buttonStyle(PlainButtonStyle())
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                }
+            }
+            .padding(.top, 10)
+        }
+    }
+
+    private var emptyView: some View {
         VStack(spacing: 10) {
-            Image(systemName: "sparkles")
+            Image(systemName: "magnifyingglass")
                 .font(.system(size: 34))
                 .foregroundColor(DDVTheme.textSecondary)
-            Text("输入频道名称或分类开始搜索")
+            Text("没有找到相关影视")
                 .font(.system(size: 14))
                 .foregroundColor(DDVTheme.textSecondary)
-            Text("例如：CCTV、湖南卫视、少儿")
-                .font(.system(size: 12))
-                .foregroundColor(DDVTheme.textSecondary.opacity(0.8))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private func resultRow(_ channel: Channel) -> some View {
-        Button {
-            history.record(channel)
-            playingChannel = channel
-        } label: {
-            HStack(spacing: 12) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(DDVTheme.surfaceLight)
-                        .frame(width: 48, height: 48)
-                    if !channel.logo.isEmpty, let url = URL(string: channel.logo) {
-                        AsyncImage(url: url) { image in
-                            image.resizable().scaledToFit()
-                        } placeholder: {
-                            Image(systemName: "tv")
-                                .foregroundColor(DDVTheme.textSecondary)
-                        }
-                        .frame(width: 36, height: 36)
-                    } else {
-                        Image(systemName: "tv")
-                            .foregroundColor(DDVTheme.textSecondary)
+    private var resultsView: some View {
+        ScrollView(showsIndicators: false) {
+            LazyVGrid(columns: columns, spacing: 14) {
+                ForEach(results) { item in
+                    NavigationLink(destination: DetailView(video: item)) {
+                        PosterCard(video: item, width: cardWidth)
                     }
+                    .buttonStyle(PlainButtonStyle())
                 }
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(channel.name)
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundColor(.white)
-                        .lineLimit(1)
-                    Text("\(channel.sourceName) · \(channel.group)")
-                        .font(.system(size: 11))
-                        .foregroundColor(DDVTheme.textSecondary)
-                        .lineLimit(1)
-                }
-                Spacer()
-                Image(systemName: "play.circle.fill")
-                    .font(.system(size: 22))
-                    .foregroundColor(DDVTheme.accent)
             }
-            .padding(10)
-            .background(DDVTheme.surface)
-            .cornerRadius(12)
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, 24)
         }
-        .buttonStyle(PlainButtonStyle())
+    }
+
+    // MARK: - 搜索逻辑
+
+    @MainActor
+    private func performSearch(_ keyword: String) async {
+        let trimmed = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+
+        focused = false
+        isSearching = true
+        searched = true
+        errorMessage = nil
+        addKeyword(trimmed)
+
+        do {
+            let result = try await VideoAPI.search(keyword: trimmed)
+            results = result.items
+        } catch {
+            results = []
+            errorMessage = "搜索失败：\(error.localizedDescription)"
+        }
+        isSearching = false
+    }
+
+    private func loadKeywords() {
+        keywords = UserDefaults.standard.stringArray(forKey: historyKey) ?? []
+    }
+
+    private func saveKeywords() {
+        UserDefaults.standard.set(keywords, forKey: historyKey)
+    }
+
+    private func addKeyword(_ word: String) {
+        keywords.removeAll { $0 == word }
+        keywords.insert(word, at: 0)
+        if keywords.count > 20 {
+            keywords = Array(keywords.prefix(20))
+        }
+        saveKeywords()
     }
 }

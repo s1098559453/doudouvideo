@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 豆豆视频配色（CatTV 风格深色 + 橙红渐变）
+/// 豆豆视频配色（深色 + 橙红渐变）
 enum DDVTheme {
     static let background = Color(red: 0.055, green: 0.06, blue: 0.09)
     static let surface = Color(red: 0.11, green: 0.12, blue: 0.16)
@@ -11,13 +11,13 @@ enum DDVTheme {
     static let textSecondary = Color.white.opacity(0.55)
     static let cardGradient = LinearGradient(
         colors: [DDVTheme.accent, DDVTheme.accentPink],
-        startPoint: .topLeading,
-        endPoint: .bottomTrailing
+        startPoint: .leading,
+        endPoint: .trailing
     )
 }
 
 extension View {
-    /// TextField 的自定义占位符
+    /// TextField 自定义占位符
     func placeholder<Content: View>(
         when shouldShow: Bool,
         alignment: Alignment = .leading,

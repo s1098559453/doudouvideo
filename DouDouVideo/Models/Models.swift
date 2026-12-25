@@ -1,63 +1,138 @@
 import Foundation
 
-/// 直播源（一个 M3U/M3U8 播放列表地址）
-struct Source: Identifiable, Codable, Hashable {
-    var id: String
+/// 影视条目
+struct VideoItem: Identifiable, Codable, Hashable {
+    var id: Int
     var name: String
-    var url: String
-    var category: String
-    var note: String
-    var isBuiltin: Bool
+    var pic: String
+    var remarks: String
+    var typeName: String
+    var year: String
+    var area: String
+    var score: String
+    var actor: String
+    var director: String
+    var content: String
+    var playGroups: [PlayGroup]
 
     init(
-        id: String = UUID().uuidString,
+        id: Int,
         name: String,
-        url: String,
-        category: String = "直播源",
-        note: String = "",
-        isBuiltin: Bool = false
+        pic: String = "",
+        remarks: String = "",
+        typeName: String = "",
+        year: String = "",
+        area: String = "",
+        score: String = "",
+        actor: String = "",
+        director: String = "",
+        content: String = "",
+        playGroups: [PlayGroup] = []
     ) {
         self.id = id
         self.name = name
-        self.url = url
-        self.category = category
-        self.note = note
-        self.isBuiltin = isBuiltin
+        self.pic = pic
+        self.remarks = remarks
+        self.typeName = typeName
+        self.year = year
+        self.area = area
+        self.score = score
+        self.actor = actor
+        self.director = director
+        self.content = content
+        self.playGroups = playGroups
+    }
+
+    var displayScore: String {
+        guard let value = Double(score), value > 0 else { return "" }
+        return String(format: "%.1f", value)
+    }
+
+    var metaText: String {
+        [typeName, year, area].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 }
 
-/// 频道（播放列表中的一条）
-struct Channel: Identifiable, Codable, Hashable {
-    var id: String
+/// 播放线路（一组选集）
+struct PlayGroup: Codable, Hashable, Identifiable {
+    var id: String { name }
+    var name: String
+    var episodes: [Episode]
+}
+
+/// 单集
+struct Episode: Codable, Hashable, Identifiable {
+    var id: String { name + "|" + url }
     var name: String
     var url: String
-    var group: String
-    var logo: String
-    var sourceID: String
-    var sourceName: String
-
-    init(
-        id: String = UUID().uuidString,
-        name: String,
-        url: String,
-        group: String = "未分组",
-        logo: String = "",
-        sourceID: String = "",
-        sourceName: String = ""
-    ) {
-        self.id = id
-        self.name = name
-        self.url = url
-        self.group = group
-        self.logo = logo
-        self.sourceID = sourceID
-        self.sourceName = sourceName
-    }
 }
 
-/// 最近播放记录
+/// 观看历史
 struct HistoryItem: Identifiable, Codable, Hashable {
-    var id: String { channel.url }
-    var channel: Channel
+    var id: Int { video.id }
+    var video: VideoItem
+    var groupIndex: Int
+    var episodeIndex: Int
     var playedAt: Date
+}
+
+/// 分类子项
+struct CategorySub: Identifiable, Hashable {
+    var id: Int { type }
+    var name: String
+    var type: Int
+}
+
+/// 分类分组
+struct CategoryGroup: Identifiable, Hashable {
+    var id: String { title }
+    var title: String
+    var subs: [CategorySub]
+}
+
+/// 内置频道分类（对应资源站 type_id）
+enum VideoCategories {
+    static let groups: [CategoryGroup] = [
+        CategoryGroup(title: "电影", subs: [
+            CategorySub(name: "动作片", type: 6),
+            CategorySub(name: "喜剧片", type: 7),
+            CategorySub(name: "爱情片", type: 8),
+            CategorySub(name: "科幻片", type: 9),
+            CategorySub(name: "恐怖片", type: 10),
+            CategorySub(name: "剧情片", type: 11),
+            CategorySub(name: "战争片", type: 12),
+            CategorySub(name: "动画电影", type: 39)
+        ]),
+        CategoryGroup(title: "电视剧", subs: [
+            CategorySub(name: "大陆剧", type: 13),
+            CategorySub(name: "欧美剧", type: 14),
+            CategorySub(name: "韩剧", type: 15),
+            CategorySub(name: "日剧", type: 16),
+            CategorySub(name: "港澳剧", type: 17),
+            CategorySub(name: "台湾剧", type: 18),
+            CategorySub(name: "泰剧", type: 19)
+        ]),
+        CategoryGroup(title: "综艺", subs: [
+            CategorySub(name: "大陆综艺", type: 25),
+            CategorySub(name: "日韩综艺", type: 26),
+            CategorySub(name: "港台综艺", type: 27),
+            CategorySub(name: "欧美综艺", type: 28)
+        ]),
+        CategoryGroup(title: "动漫", subs: [
+            CategorySub(name: "国产动漫", type: 29),
+            CategorySub(name: "日韩动漫", type: 30),
+            CategorySub(name: "欧美动漫", type: 31)
+        ]),
+        CategoryGroup(title: "短剧", subs: [
+            CategorySub(name: "短剧", type: 54)
+        ]),
+        CategoryGroup(title: "纪录片", subs: [
+            CategorySub(name: "纪录片", type: 20)
+        ])
+    ]
+
+    /// 首页快捷入口
+    static let homeChips: [(title: String, groupIndex: Int)] = [
+        ("电影", 0), ("电视剧", 1), ("综艺", 2), ("动漫", 3), ("短剧", 4), ("纪录片", 5)
+    ]
 }

@@ -1,0 +1,217 @@
+import SwiftUI
+
+/// 频道页：分类 + 子分类 + 海报网格 + 上拉加载更多
+struct ChannelView: View {
+    @State private var groupIndex: Int
+    @State private var subIndex = 0
+
+    @State private var items: [VideoItem] = []
+    @State private var page = 1
+    @State private var pageCount = 1
+    @State private var isLoading = false
+    @State private var errorMessage: String?
+    @State private var started = false
+    @State private var requestID = 0
+
+    private let columns = [
+        GridItem(.flexible(), spacing: 10),
+        GridItem(.flexible(), spacing: 10),
+        GridItem(.flexible(), spacing: 10)
+    ]
+
+    init(initialGroupIndex: Int = 0) {
+        let safe = min(max(initialGroupIndex, 0), VideoCategories.groups.count - 1)
+        _groupIndex = State(initialValue: safe)
+    }
+
+    private var cardWidth: CGFloat {
+        let width = UIScreen.main.bounds.width
+        return max(90, (width - 32 - 20) / 3)
+    }
+
+    private var currentGroup: CategoryGroup {
+        VideoCategories.groups[min(groupIndex, VideoCategories.groups.count - 1)]
+    }
+
+    private var currentSub: CategorySub {
+        let subs = currentGroup.subs
+        return subs[min(subIndex, subs.count - 1)]
+    }
+
+    var body: some View {
+        NavigationView {
+            ZStack {
+                DDVTheme.background.ignoresSafeArea()
+                VStack(spacing: 0) {
+                    topTabs
+                    subTabs
+                    content
+                }
+            }
+            .navigationBarHidden(true)
+            .onAppear {
+                if !started {
+                    started = true
+                    Task { await reload() }
+                }
+            }
+        }
+        .navigationViewStyle(StackNavigationViewStyle())
+    }
+
+    // MARK: - 顶部分类
+
+    private var topTabs: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 22) {
+                ForEach(VideoCategories.groups.indices, id: \.self) { index in
+                    Button {
+                        guard index != groupIndex else { return }
+                        groupIndex = index
+                        subIndex = 0
+                        Task { await reload() }
+                    } label: {
+                        VStack(spacing: 5) {
+                            Text(VideoCategories.groups[index].title)
+                                .font(.system(size: index == groupIndex ? 18 : 15, weight: index == groupIndex ? .bold : .medium))
+                                .foregroundColor(index == groupIndex ? .white : DDVTheme.textSecondary)
+                            Capsule()
+                                .fill(index == groupIndex ? DDVTheme.accent : Color.clear)
+                                .frame(width: 20, height: 3)
+                        }
+                    }
+                    .buttonStyle(PlainButtonStyle())
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 10)
+        }
+    }
+
+    private var subTabs: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(currentGroup.subs.indices, id: \.self) { index in
+                    Button {
+                        guard index != subIndex else { return }
+                        subIndex = index
+                        Task { await reload() }
+                    } label: {
+                        Text(currentGroup.subs[index].name)
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundColor(index == subIndex ? .white : DDVTheme.textSecondary)
+                            .padding(.horizontal, 12)
+                            .frame(height: 30)
+                            .background(index == subIndex ? DDVTheme.accent : DDVTheme.surface)
+                            .cornerRadius(15)
+                    }
+                    .buttonStyle(PlainButtonStyle())
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+        }
+    }
+
+    // MARK: - 内容
+
+    @ViewBuilder
+    private var content: some View {
+        if isLoading && items.isEmpty {
+            LoadingView(text: "正在加载 \(currentSub.name)…")
+        } else if let message = errorMessage, items.isEmpty {
+            ErrorView(message: message) {
+                Task { await reload() }
+            }
+        } else {
+            ScrollView(showsIndicators: false) {
+                LazyVGrid(columns: columns, spacing: 14) {
+                    ForEach(items) { item in
+                        NavigationLink(destination: DetailView(video: item)) {
+                            PosterCard(video: item, width: cardWidth)
+                        }
+                        .buttonStyle(PlainButtonStyle())
+                        .onAppear {
+                            if item.id == items.last?.id {
+                                Task { await loadMore() }
+                            }
+                        }
+                    }
+                }
+                .padding(.horizontal, 16)
+
+                if isLoading && !items.isEmpty {
+                    HStack(spacing: 8) {
+                        ProgressView()
+                            .progressViewStyle(.circular)
+                            .scaleEffect(0.7)
+                        Text("加载更多…")
+                            .font(.system(size: 12))
+                            .foregroundColor(DDVTheme.textSecondary)
+                    }
+                    .padding(.vertical, 18)
+                } else if page >= pageCount && !items.isEmpty {
+                    Text("没有更多了")
+                        .font(.system(size: 12))
+                        .foregroundColor(DDVTheme.textSecondary)
+                        .padding(.vertical, 18)
+                }
+            }
+            .refreshable {
+                await reload()
+            }
+        }
+    }
+
+    // MARK: - 数据
+
+    @MainActor
+    private func reload() async {
+        requestID += 1
+        let myID = requestID
+        isLoading = true
+        errorMessage = nil
+        items = []
+        page = 1
+        pageCount = 1
+
+        do {
+            let result = try await VideoAPI.list(type: currentSub.type, page: 1)
+            guard myID == requestID else { return }
+            items = result.items
+            page = result.page
+            pageCount = result.pageCount
+            if items.isEmpty {
+                errorMessage = "这个分类暂时没有内容"
+            }
+        } catch {
+            guard myID == requestID else { return }
+            errorMessage = "加载失败：\(error.localizedDescription)"
+        }
+        if myID == requestID {
+            isLoading = false
+        }
+    }
+
+    @MainActor
+    private func loadMore() async {
+        guard !isLoading, page < pageCount else { return }
+        let myID = requestID
+        isLoading = true
+        let nextPage = page + 1
+
+        do {
+            let result = try await VideoAPI.list(type: currentSub.type, page: nextPage)
+            guard myID == requestID else { return }
+            let existing = Set(items.map { $0.id })
+            items.append(contentsOf: result.items.filter { !existing.contains($0.id) })
+            page = result.page
+            pageCount = result.pageCount
+        } catch {
+            // 加载更多失败时保持当前列表
+        }
+        if myID == requestID {
+            isLoading = false
+        }
+    }
+}

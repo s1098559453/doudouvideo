@@ -1,45 +1,45 @@
 import Foundation
 import Combine
 
-/// 收藏频道管理
+/// 收藏管理
 @MainActor
 final class FavoritesStore: ObservableObject {
-    @Published private(set) var channels: [Channel] = []
+    @Published private(set) var videos: [VideoItem] = []
 
-    private let key = "ddv.favorites.v1"
+    private let key = "ddv.favorites.v2"
 
     init() {
         load()
     }
 
-    func isFavorite(_ channel: Channel) -> Bool {
-        channels.contains { $0.url == channel.url }
+    func isFavorite(_ video: VideoItem) -> Bool {
+        videos.contains { $0.id == video.id }
     }
 
-    func toggle(_ channel: Channel) {
-        if let index = channels.firstIndex(where: { $0.url == channel.url }) {
-            channels.remove(at: index)
+    func toggle(_ video: VideoItem) {
+        if let index = videos.firstIndex(where: { $0.id == video.id }) {
+            videos.remove(at: index)
         } else {
-            channels.insert(channel, at: 0)
+            videos.insert(video, at: 0)
         }
         save()
     }
 
     func clear() {
-        channels = []
+        videos = []
         save()
     }
 
     private func load() {
         guard let data = UserDefaults.standard.data(forKey: key),
-              let list = try? JSONDecoder().decode([Channel].self, from: data) else {
+              let list = try? JSONDecoder().decode([VideoItem].self, from: data) else {
             return
         }
-        channels = list
+        videos = list
     }
 
     private func save() {
-        if let data = try? JSONEncoder().encode(channels) {
+        if let data = try? JSONEncoder().encode(videos) {
             UserDefaults.standard.set(data, forKey: key)
         }
     }

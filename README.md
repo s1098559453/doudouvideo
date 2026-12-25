@@ -2,7 +2,7 @@
 
 > 随心乐享，每一天。
 
-一款从零编写的 iOS 视频播放器，界面风格参考 CatTV（作者：曹逗逗），原生 SwiftUI + AVPlayer，兼容 iOS 15 - iOS 27。
+曹逗逗原创 iOS 影视播放器，腾讯视频 / 爱奇艺风格手机端布局，原生 SwiftUI + AVPlayer，兼容 iOS 15 - iOS 27。
 
 ## 下载安装
 
@@ -19,35 +19,31 @@
 
 ## 功能特性
 
-- **内置高质量直播源**：央视频道、综合直播、咪咕聚源、iptv-org 中国大陆 / 全球中文源，打开即看
-- **频道列表**：自动解析 M3U / M3U8 播放列表，显示台标、分组，支持频道搜索
-- **全屏播放**：原生 AVPlayer 控制条，支持画中画（PiP）、横竖屏切换
-- **收藏频道**：一键收藏 / 取消收藏，首页快速进入
-- **最近播放**：自动记录观看历史，首页横排快速续看
-- **自定义源**：支持添加任意 M3U / M3U8 直播源地址，长按源卡片可刷新 / 复制 / 删除
-- **深色界面**：CatTV 风格深色主题 + 橙红渐变卡片
-- **数据本地化**：收藏、历史、自定义源、频道缓存全部保存在本机，不收集任何用户数据
+- **首页**：顶部搜索、轮播推荐、分类快捷入口、热播榜（带排名）、最新更新、为你推荐
+- **频道**：电影 / 电视剧 / 综艺 / 动漫 / 短剧 / 纪录片 分类，子分类筛选，上拉加载更多
+- **详情页**：海报、评分、类型、年份、地区、主演、导演、简介展开、选集网格、播放线路切换、猜你喜欢
+- **播放页**：AVPlayer 原生控制条、画中画、自动下一集、选集面板、线路切换
+- **搜索**：关键词搜索、搜索历史、热门搜索
+- **我的**：我的收藏、观看历史、设置（线路切换 / 清空数据 / 关于）
+- **免费观看**：聚合公开网络影视资源，无需会员、无广告
+- **数据本地化**：收藏、历史、搜索记录全部保存在本机，不收集任何用户数据
 
-## 内置源
+## 内置线路
 
-内置源位于 `DouDouVideo/Resources/sources.json`，均为公开网络播放列表：
-
-| 名称 | 地址 |
+| 名称 | 接口 |
 | --- | --- |
-| 央视频道 | fanmingming/live `tv/m3u/index.m3u` |
-| 综合直播 | fanmingming/live `tv/m3u/itv.m3u` |
-| 咪咕聚源 | YanG-1989/m3u `Gather.m3u` |
-| 中国大陆 | iptv-org `countries/cn.m3u` |
-| 全球中文 | iptv-org `languages/zho.m3u` |
+| 暴风资源（推荐） | `https://api.apibdzy.com/api.php/provide/vod/` |
+| 无尽资源（备用） | `https://api.wujinapi.me/api.php/provide/vod/` |
+| 最达资源（备用） | `https://api.zuidapi.com/api.php/provide/vod/` |
 
-> 公开源可能随网络环境失效或变更，可在首页下拉刷新，或在「设置」里清空频道缓存后重新加载。本应用只提供播放器与源管理能力，不存储、不分发任何视频内容。
+> 所有内容均来自第三方公开接口，本应用不存储、不分发任何视频文件。接口失效时可在「我的 → 设置」切换线路，或首页下拉刷新。
 
 ## 技术栈
 
 - Swift 5 + SwiftUI
 - AVPlayer / AVPlayerViewController（原生播放、画中画）
 - Combine（播放状态监听）
-- UserDefaults + JSON（收藏、历史、自定义源、缓存持久化）
+- UserDefaults + JSON（收藏、历史、搜索记录持久化）
 - 无任何第三方依赖
 
 ## 项目结构
@@ -60,21 +56,23 @@ DouDouVideo/
 ├── ExportOptions.plist
 ├── DouDouVideo/
 │   ├── App/DouDouVideoApp.swift    # 应用入口
-│   ├── Models/Models.swift         # Source / Channel / HistoryItem
+│   ├── Models/Models.swift         # 影视条目、选集、历史、分类
 │   ├── Services/
-│   │   ├── PlaylistParser.swift    # M3U / M3U8 解析
-│   │   ├── SourceManager.swift     # 内置源、自定义源、频道缓存
+│   │   ├── VideoAPI.swift          # 资源接口客户端
+│   │   ├── VideoStore.swift        # 首页数据
 │   │   ├── FavoritesStore.swift    # 收藏
-│   │   └── HistoryStore.swift      # 最近播放
+│   │   └── HistoryStore.swift      # 观看历史
 │   ├── UI/
+│   │   ├── RootView.swift          # 底部三栏
 │   │   ├── HomeView.swift          # 首页
-│   │   ├── ChannelListView.swift   # 频道列表
-│   │   ├── SearchView.swift        # 全局搜索
-│   │   ├── PlayerView.swift        # 播放页
-│   │   ├── AddSourceView.swift     # 添加自定义源
+│   │   ├── ChannelView.swift       # 频道
+│   │   ├── DetailView.swift        # 详情
+│   │   ├── PlayerView.swift        # 播放
+│   │   ├── SearchView.swift        # 搜索
+│   │   ├── ProfileView.swift       # 我的
 │   │   ├── SettingsView.swift      # 设置
+│   │   ├── Components.swift        # 海报卡片等组件
 │   │   └── Theme.swift             # 配色
-│   ├── Resources/sources.json      # 内置源
 │   ├── Assets.xcassets/            # AppIcon / AccentColor
 │   └── Info.plist
 └── .github/workflows/build-ipa.yml # 云端编译并发布 IPA
@@ -119,14 +117,9 @@ DEVELOPMENT_TEAM=你的TeamID BUNDLE_ID=com.yourname.doudouvideo bash build_ipa.
 
 ## 免责声明
 
-- 本软件仅提供播放界面、源配置管理和本地播放能力，**不预置、不内置、不提供**任何影视内容。
-- 内置源均来自公开 GitHub 仓库，内容合法性由源提供方负责；用户自行添加的源由用户自行判断并承担责任。
+- 本软件为影视聚合播放器，仅提供播放界面与资源解析能力，不存储、不制作、不分发任何视频内容。
+- 所有内容均来自第三方公开网络接口，相关权利归原权利人所有；用户自行判断并承担责任。
 - 本项目为学习与自用性质，请在遵守所在地法律法规的前提下使用。
-
-## 致谢
-
-- 设计灵感：[CatTV](https://github.com/cx342662/CatTV)（作者：曹逗逗）
-- 公开源：fanmingming/live、YanG-1989/m3u、iptv-org/iptv
 
 ---
 

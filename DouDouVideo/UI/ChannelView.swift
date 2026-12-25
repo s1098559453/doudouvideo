@@ -229,8 +229,10 @@ struct ChannelView: View {
                         .foregroundColor(DDVTheme.textSecondary)
                         .padding(.vertical, 18)
                 }
+
+                Color.clear
+                    .frame(height: 96)
             }
-            .padding(.bottom, 96)
             .refreshable {
                 await reload()
             }

@@ -834,11 +834,13 @@ final class PlayerModel: ObservableObject {
         // 兜底：部分流 presentationSize 不可靠，直接读视频轨道尺寸（含旋转）
         Task { [weak self] in
             guard let tracks = try? await item.asset.loadTracks(withMediaType: .video),
-                  let track = tracks.first,
-                  let (naturalSize, transform) = try? await track.load(.naturalSize, .preferredTransform) else {
+                  let track = tracks.first else {
                 return
             }
-            let transformed = naturalSize.applying(transform)
+            guard let props = try? await track.load(.naturalSize, .preferredTransform) else {
+                return
+            }
+            let transformed = props.0.applying(props.1)
             let size = CGSize(width: abs(transformed.width), height: abs(transformed.height))
             await MainActor.run {
                 guard let self = self, size.width > 0, size.height > 0 else { return }

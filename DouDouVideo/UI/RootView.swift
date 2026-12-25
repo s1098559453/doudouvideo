@@ -24,6 +24,7 @@ struct RootView: View {
 
             tabBar
         }
+        .background(DDVTheme.background.ignoresSafeArea())
         .environmentObject(store)
         .environmentObject(favorites)
         .environmentObject(history)

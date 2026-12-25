@@ -82,9 +82,11 @@ struct HistoryItem: Identifiable, Codable, Hashable {
 
 /// 分类子项
 struct CategorySub: Identifiable, Hashable {
-    var id: Int { type }
+    var id: String { (base ?? "") + "\(type)" }
     var name: String
     var type: Int
+    /// 固定接口线路（如 4K 专区固定走最达资源）；nil 表示跟随当前选中线路
+    var base: String? = nil
 }
 
 /// 分类分组
@@ -132,11 +134,14 @@ enum VideoCategories {
         ]),
         CategoryGroup(title: "纪录片", subs: [
             CategorySub(name: "纪录片", type: 20)
+        ]),
+        CategoryGroup(title: "4K专区", subs: [
+            CategorySub(name: "4K电影", type: 62, base: APIPreset.zuida.rawValue)
         ])
     ]
 
     /// 首页快捷入口
     static let homeChips: [(title: String, groupIndex: Int)] = [
-        ("电影", 0), ("电视剧", 1), ("综艺", 2), ("动漫", 3), ("短剧", 4), ("纪录片", 5)
+        ("电影", 0), ("电视剧", 1), ("综艺", 2), ("动漫", 3), ("短剧", 4), ("纪录片", 5), ("4K专区", 6)
     ]
 }

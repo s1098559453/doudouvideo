@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 频道页：分类 + 子分类 + 海报网格 + 上拉加载更多
+/// 频道页：分类 + 子分类 + 分类内搜索 + 海报网格 + 上拉加载更多
 struct ChannelView: View {
     @State private var groupIndex: Int
     @State private var subIndex = 0
@@ -12,6 +12,11 @@ struct ChannelView: View {
     @State private var errorMessage: String?
     @State private var started = false
     @State private var requestID = 0
+
+    @State private var query = ""
+    @State private var searchResults: [VideoItem] = []
+    @State private var isSearching = false
+    @State private var searched = false
 
     private let columns = [
         GridItem(.flexible(), spacing: 10),
@@ -38,6 +43,10 @@ struct ChannelView: View {
         return subs[min(subIndex, subs.count - 1)]
     }
 
+    private var trimmedQuery: String {
+        query.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     var body: some View {
         NavigationView {
             ZStack {
@@ -45,6 +54,7 @@ struct ChannelView: View {
                 VStack(spacing: 0) {
                     topTabs
                     subTabs
+                    searchBar
                     content
                 }
             }
@@ -69,6 +79,7 @@ struct ChannelView: View {
                         guard index != groupIndex else { return }
                         groupIndex = index
                         subIndex = 0
+                        clearSearch()
                         Task { await reload() }
                     } label: {
                         VStack(spacing: 5) {
@@ -95,6 +106,7 @@ struct ChannelView: View {
                     Button {
                         guard index != subIndex else { return }
                         subIndex = index
+                        clearSearch()
                         Task { await reload() }
                     } label: {
                         Text(currentGroup.subs[index].name)
@@ -113,11 +125,55 @@ struct ChannelView: View {
         }
     }
 
+    private var searchBar: some View {
+        HStack(spacing: 8) {
+            Button {
+                Task { await runSearch() }
+            } label: {
+                Image(systemName: "magnifyingglass")
+                    .foregroundColor(DDVTheme.textSecondary)
+            }
+            .buttonStyle(PlainButtonStyle())
+
+            TextField("", text: $query)
+                .placeholder(when: query.isEmpty) {
+                    Text("在「\(currentGroup.title)」中搜索")
+                        .foregroundColor(DDVTheme.textSecondary)
+                }
+                .foregroundColor(.white)
+                .autocapitalization(.none)
+                .disableAutocorrection(true)
+                .submitLabel(.search)
+                .onSubmit {
+                    Task { await runSearch() }
+                }
+
+            if !query.isEmpty {
+                Button {
+                    clearSearch()
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundColor(DDVTheme.textSecondary)
+                }
+                .buttonStyle(PlainButtonStyle())
+            }
+        }
+        .font(.system(size: 13))
+        .padding(.horizontal, 12)
+        .frame(height: 36)
+        .background(DDVTheme.surface)
+        .cornerRadius(18)
+        .padding(.horizontal, 16)
+        .padding(.bottom, 10)
+    }
+
     // MARK: - 内容
 
     @ViewBuilder
     private var content: some View {
-        if isLoading && items.isEmpty {
+        if searched && !trimmedQuery.isEmpty {
+            searchContent
+        } else if isLoading && items.isEmpty {
             LoadingView(text: "正在加载 \(currentSub.name)…")
         } else if let message = errorMessage, items.isEmpty {
             ErrorView(message: message) {
@@ -163,6 +219,82 @@ struct ChannelView: View {
         }
     }
 
+    @ViewBuilder
+    private var searchContent: some View {
+        if isSearching {
+            LoadingView(text: "正在搜索…")
+        } else {
+            let scoped = scopedResults(searchResults)
+            let display = scoped.isEmpty ? searchResults : scoped
+            if display.isEmpty {
+                VStack(spacing: 10) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 34))
+                        .foregroundColor(DDVTheme.textSecondary)
+                    Text("没有找到相关影视")
+                        .font(.system(size: 14))
+                        .foregroundColor(DDVTheme.textSecondary)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollView(showsIndicators: false) {
+                    Text(scoped.isEmpty ? "全部线路结果 · 共 \(display.count) 个" : "「\(currentGroup.title)」相关 · 共 \(display.count) 个")
+                        .font(.system(size: 11))
+                        .foregroundColor(DDVTheme.textSecondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 6)
+
+                    LazyVGrid(columns: columns, spacing: 14) {
+                        ForEach(display) { item in
+                            NavigationLink(destination: DetailView(video: item)) {
+                                PosterCard(video: item, width: cardWidth)
+                            }
+                            .buttonStyle(PlainButtonStyle())
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 24)
+                }
+            }
+        }
+    }
+
+    // MARK: - 搜索
+
+    private func clearSearch() {
+        query = ""
+        searched = false
+        searchResults = []
+    }
+
+    private func scopedResults(_ results: [VideoItem]) -> [VideoItem] {
+        let subNames = currentGroup.subs.map { $0.name }
+        return results.filter { item in
+            guard !item.typeName.isEmpty else { return false }
+            return subNames.contains { name in
+                item.typeName.contains(name) || name.contains(item.typeName)
+            }
+        }
+    }
+
+    @MainActor
+    private func runSearch() async {
+        guard !trimmedQuery.isEmpty else {
+            searched = false
+            searchResults = []
+            return
+        }
+        isSearching = true
+        searched = true
+        defer { isSearching = false }
+        if let result = try? await VideoAPI.search(keyword: trimmedQuery) {
+            searchResults = result.items
+        } else {
+            searchResults = []
+        }
+    }
+
     // MARK: - 数据
 
     @MainActor
@@ -175,8 +307,9 @@ struct ChannelView: View {
         page = 1
         pageCount = 1
 
+        let sub = currentSub
         do {
-            let result = try await VideoAPI.list(type: currentSub.type, page: 1)
+            let result = try await VideoAPI.list(type: sub.type, page: 1, base: sub.base)
             guard myID == requestID else { return }
             items = result.items
             page = result.page
@@ -199,9 +332,10 @@ struct ChannelView: View {
         let myID = requestID
         isLoading = true
         let nextPage = page + 1
+        let sub = currentSub
 
         do {
-            let result = try await VideoAPI.list(type: currentSub.type, page: nextPage)
+            let result = try await VideoAPI.list(type: sub.type, page: nextPage, base: sub.base)
             guard myID == requestID else { return }
             let existing = Set(items.map { $0.id })
             items.append(contentsOf: result.items.filter { !existing.contains($0.id) })

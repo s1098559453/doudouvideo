@@ -11,6 +11,7 @@
 		FD92B07059F498B168A0FC5D /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F47F34294C2BF744314F89D /* Models.swift */; };
 		F41098BFA31A895B232B8CD4 /* FavoritesStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7B40C61FE9E6303D8161420 /* FavoritesStore.swift */; };
 		FD211E841BA3DC190E40C1FE /* HistoryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A305ACF24E53FC740C640870 /* HistoryStore.swift */; };
+		CC0EB0D060569B8E4B54AA32 /* QualityParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 699EFB44F955596D99656024 /* QualityParser.swift */; };
 		1D222BBFCAF591991A8F32F2 /* VideoAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A2A7198763520BC63AB0F3E /* VideoAPI.swift */; };
 		C23DCA36C6BDD3D6ACE53A8B /* VideoStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9305D8AE5ACCCDDDB9CECBAA /* VideoStore.swift */; };
 		A0F9DBA4456FFB89F1892734 /* ChannelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE26FAC5DE58737D63F94C57 /* ChannelView.swift */; };
@@ -31,6 +32,7 @@
 		8F47F34294C2BF744314F89D /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		B7B40C61FE9E6303D8161420 /* FavoritesStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoritesStore.swift; sourceTree = "<group>"; };
 		A305ACF24E53FC740C640870 /* HistoryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryStore.swift; sourceTree = "<group>"; };
+		699EFB44F955596D99656024 /* QualityParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QualityParser.swift; sourceTree = "<group>"; };
 		3A2A7198763520BC63AB0F3E /* VideoAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoAPI.swift; sourceTree = "<group>"; };
 		9305D8AE5ACCCDDDB9CECBAA /* VideoStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoStore.swift; sourceTree = "<group>"; };
 		CE26FAC5DE58737D63F94C57 /* ChannelView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChannelView.swift; sourceTree = "<group>"; };
@@ -101,6 +103,7 @@
 			children = (
 				B7B40C61FE9E6303D8161420 /* FavoritesStore.swift */,
 				A305ACF24E53FC740C640870 /* HistoryStore.swift */,
+				699EFB44F955596D99656024 /* QualityParser.swift */,
 				3A2A7198763520BC63AB0F3E /* VideoAPI.swift */,
 				9305D8AE5ACCCDDDB9CECBAA /* VideoStore.swift */,
 			);
@@ -206,6 +209,7 @@
 				FD92B07059F498B168A0FC5D /* Models.swift in Sources */,
 				F41098BFA31A895B232B8CD4 /* FavoritesStore.swift in Sources */,
 				FD211E841BA3DC190E40C1FE /* HistoryStore.swift in Sources */,
+				CC0EB0D060569B8E4B54AA32 /* QualityParser.swift in Sources */,
 				1D222BBFCAF591991A8F32F2 /* VideoAPI.swift in Sources */,
 				C23DCA36C6BDD3D6ACE53A8B /* VideoStore.swift in Sources */,
 				A0F9DBA4456FFB89F1892734 /* ChannelView.swift in Sources */,
@@ -284,7 +288,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.1;
+				MARKETING_VERSION = 1.0.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.doudou.video;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -309,7 +313,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.1;
+				MARKETING_VERSION = 1.0.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.doudou.video;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;

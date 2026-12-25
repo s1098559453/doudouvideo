@@ -54,12 +54,12 @@ enum VideoAPI {
         var pageCount: Int
     }
 
-    static func list(type: Int?, page: Int) async throws -> ListResult {
+    static func list(type: Int?, page: Int, base: String? = nil) async throws -> ListResult {
         var query = "ac=videolist&pg=\(page)"
         if let type = type {
             query += "&t=\(type)"
         }
-        return try await requestList(query: query)
+        return try await requestList(query: query, base: base)
     }
 
     /// 聚合全部线路搜索：当前线路优先，其它线路兜底；不忽略关键词的源做本地过滤

@@ -3,7 +3,7 @@ import AVKit
 import AVFoundation
 import Combine
 
-/// 全屏播放页：应用内强制横屏 + 自定义控制条 + 选集 + 自动下一集
+/// 全屏播放页：应用内强制横屏 + 拖动快进快退 + 画质选择 + 源选择 + 选集 + 自动下一集
 struct PlayerView: View {
     let video: VideoItem
 
@@ -14,17 +14,30 @@ struct PlayerView: View {
 
     @State private var groupIndex: Int
     @State private var episodeIndex: Int
-    @State private var showEpisodes = false
+    @State private var activePanel: PlayerPanel?
     @State private var controlsVisible = true
     @State private var rotation: Double = 90
     @State private var isDragging = false
     @State private var sliderValue: Double = 0
+    @State private var dragStartTime: Double?
     @State private var hideToken = 0
+    @State private var qualityOptions: [QualityOption] = []
+    @State private var selectedQualityID: String?
+    @State private var preferredQualityHeight: Int?
+    @State private var playbackToken = 0
 
     init(video: VideoItem, groupIndex: Int, episodeIndex: Int) {
         self.video = video
         _groupIndex = State(initialValue: groupIndex)
         _episodeIndex = State(initialValue: episodeIndex)
+    }
+
+    private enum PlayerPanel: String, Identifiable {
+        case episodes
+        case sources
+        case quality
+
+        var id: String { rawValue }
     }
 
     private var groups: [PlayGroup] {
@@ -45,6 +58,17 @@ struct PlayerView: View {
         return episodes[min(episodeIndex, episodes.count - 1)]
     }
 
+    /// 剧集列表里以画质命名的条目（例如 HD / 4K），视为片源画质选项
+    private var qualityEpisodeIndices: [Int] {
+        guard episodes.count >= 2, episodes.count <= 8 else { return [] }
+        let indices = episodes.indices.filter { QualityParser.isQualityLabel(episodes[$0].name) }
+        return indices.count >= 2 ? indices : []
+    }
+
+    private var hasQualityChoices: Bool {
+        qualityOptions.count > 1 || !qualityEpisodeIndices.isEmpty
+    }
+
     var body: some View {
         GeometryReader { geo in
             let fullW = max(geo.size.width, geo.size.height)
@@ -52,7 +76,7 @@ struct PlayerView: View {
             ZStack {
                 Color.black
                 PlayerSurface(player: model.player, holder: holder)
-                overlay
+                overlay(width: fullW)
             }
             .frame(width: fullW, height: fullH)
             .rotationEffect(.degrees(rotation))
@@ -86,11 +110,12 @@ struct PlayerView: View {
 
     // MARK: - 覆盖层
 
-    private var overlay: some View {
+    private func overlay(width: CGFloat) -> some View {
         ZStack {
             Color.clear
                 .contentShape(Rectangle())
                 .onTapGesture { toggleControls() }
+                .gesture(dragGesture(width: width))
 
             if model.failed {
                 errorOverlay
@@ -103,13 +128,21 @@ struct PlayerView: View {
                     bufferingBadge
                 }
 
+                if isDragging {
+                    seekHUD
+                }
+
                 VStack(spacing: 0) {
                     if controlsVisible {
                         topBar
                     }
                     Spacer()
                     if controlsVisible {
-                        if showEpisodes {
+                        if activePanel == .sources {
+                            sourcePanel
+                        } else if activePanel == .quality {
+                            qualityPanel
+                        } else if activePanel == .episodes {
                             episodePanel
                         }
                         bottomBar
@@ -122,8 +155,55 @@ struct PlayerView: View {
         }
     }
 
+    private func dragGesture(width: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 14)
+            .onChanged { value in
+                guard !model.failed, model.duration > 0 else { return }
+                if dragStartTime == nil {
+                    dragStartTime = sliderValue
+                    controlsVisible = true
+                    activePanel = nil
+                }
+                let base = dragStartTime ?? 0
+                let delta = Double(value.translation.width / max(width, 1)) * 120
+                let target = min(max(base + delta, 0), model.duration)
+                sliderValue = target
+                isDragging = true
+            }
+            .onEnded { _ in
+                guard isDragging else { return }
+                model.seek(to: sliderValue)
+                isDragging = false
+                dragStartTime = nil
+                scheduleHide()
+            }
+    }
+
+    private var seekHUD: some View {
+        let forward = sliderValue >= (dragStartTime ?? 0)
+        return VStack(spacing: 6) {
+            Image(systemName: forward ? "forward.fill" : "backward.fill")
+                .font(.system(size: 18, weight: .bold))
+                .foregroundColor(.white)
+            HStack(spacing: 6) {
+                Text(formatTime(sliderValue))
+                    .font(.system(size: 24, weight: .heavy))
+                    .foregroundColor(.white)
+                    .monospacedDigit()
+                Text("/ \(formatTime(model.duration))")
+                    .font(.system(size: 13))
+                    .foregroundColor(.white.opacity(0.7))
+                    .monospacedDigit()
+            }
+        }
+        .padding(.horizontal, 24)
+        .padding(.vertical, 14)
+        .background(Color.black.opacity(0.62))
+        .cornerRadius(16)
+    }
+
     private var topBar: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             Button {
                 model.stop()
                 dismiss()
@@ -151,6 +231,24 @@ struct PlayerView: View {
             }
 
             Spacer()
+
+            if hasQualityChoices {
+                topButton(title: activePanel == .quality ? "收起" : "画质", icon: "sparkles") {
+                    togglePanel(.quality)
+                }
+            }
+
+            if groups.count > 1 {
+                topButton(title: activePanel == .sources ? "收起" : "源", icon: "square.stack") {
+                    togglePanel(.sources)
+                }
+            }
+
+            if !episodes.isEmpty {
+                topButton(title: activePanel == .episodes ? "收起" : "选集", icon: "list.bullet") {
+                    togglePanel(.episodes)
+                }
+            }
 
             Button {
                 withAnimation(.easeInOut(duration: 0.25)) {
@@ -181,28 +279,23 @@ struct PlayerView: View {
                 }
                 .buttonStyle(PlainButtonStyle())
             }
-
-            if !episodes.isEmpty {
-                Button {
-                    withAnimation(.easeInOut(duration: 0.2)) {
-                        showEpisodes.toggle()
-                    }
-                    scheduleHide()
-                } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "list.bullet")
-                        Text(showEpisodes ? "收起" : "选集")
-                    }
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(.white)
-                    .padding(.horizontal, 12)
-                    .frame(height: 34)
-                    .background(Color.white.opacity(0.14))
-                    .clipShape(Capsule())
-                }
-                .buttonStyle(PlainButtonStyle())
-            }
         }
+    }
+
+    private func topButton(title: String, icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                Image(systemName: icon)
+                Text(title)
+            }
+            .font(.system(size: 12, weight: .semibold))
+            .foregroundColor(.white)
+            .padding(.horizontal, 12)
+            .frame(height: 34)
+            .background(Color.white.opacity(0.14))
+            .clipShape(Capsule())
+        }
+        .buttonStyle(PlainButtonStyle())
     }
 
     private var centerButton: some View {
@@ -355,39 +448,19 @@ struct PlayerView: View {
         .cornerRadius(14)
     }
 
+    // MARK: - 面板
+
     private var episodePanel: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if groups.count > 1 {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(groups.indices, id: \.self) { index in
-                            Button {
-                                guard index != groupIndex else { return }
-                                groupIndex = index
-                                episodeIndex = 0
-                                startPlayback()
-                            } label: {
-                                Text(groups[index].name)
-                                    .font(.system(size: 12, weight: .medium))
-                                    .foregroundColor(index == groupIndex ? .white : DDVTheme.textSecondary)
-                                    .padding(.horizontal, 10)
-                                    .frame(height: 28)
-                                    .background(index == groupIndex ? DDVTheme.accent : DDVTheme.surface)
-                                    .cornerRadius(14)
-                            }
-                            .buttonStyle(PlainButtonStyle())
-                        }
-                    }
-                }
-            }
+            Text("选集")
+                .font(.system(size: 13, weight: .bold))
+                .foregroundColor(.white)
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(episodes.indices, id: \.self) { index in
                         Button {
-                            guard index != episodeIndex else { return }
-                            episodeIndex = index
-                            startPlayback()
+                            selectEpisode(index)
                         } label: {
                             Text(episodes[index].name)
                                 .font(.system(size: 12, weight: .medium))
@@ -403,8 +476,102 @@ struct PlayerView: View {
                 }
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
+        .padding(12)
+        .background(Color.black.opacity(0.62))
+        .cornerRadius(12)
+        .padding(.bottom, 8)
+    }
+
+    private var sourcePanel: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("播放源（线路）")
+                .font(.system(size: 13, weight: .bold))
+                .foregroundColor(.white)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(groups.indices, id: \.self) { index in
+                        Button {
+                            selectGroup(index)
+                        } label: {
+                            VStack(spacing: 2) {
+                                Text(groups[index].name)
+                                    .font(.system(size: 12, weight: .medium))
+                                Text("\(groups[index].episodes.count) 集")
+                                    .font(.system(size: 10))
+                            }
+                            .foregroundColor(index == groupIndex ? .white : DDVTheme.textSecondary)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(index == groupIndex ? DDVTheme.accent : DDVTheme.surface)
+                            .cornerRadius(8)
+                        }
+                        .buttonStyle(PlainButtonStyle())
+                    }
+                }
+            }
+        }
+        .padding(12)
+        .background(Color.black.opacity(0.62))
+        .cornerRadius(12)
+        .padding(.bottom, 8)
+    }
+
+    private var qualityPanel: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("画质选择")
+                .font(.system(size: 13, weight: .bold))
+                .foregroundColor(.white)
+
+            if qualityOptions.count > 1 {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(qualityOptions) { option in
+                            Button {
+                                selectQuality(option)
+                            } label: {
+                                Text(option.label)
+                                    .font(.system(size: 12, weight: .medium))
+                                    .foregroundColor(selectedQualityID == option.id ? .white : DDVTheme.textSecondary)
+                                    .padding(.horizontal, 12)
+                                    .frame(height: 30)
+                                    .background(selectedQualityID == option.id ? DDVTheme.accent : DDVTheme.surface)
+                                    .cornerRadius(8)
+                            }
+                            .buttonStyle(PlainButtonStyle())
+                        }
+                    }
+                }
+            }
+
+            if !qualityEpisodeIndices.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(qualityEpisodeIndices, id: \.self) { index in
+                            Button {
+                                selectEpisode(index)
+                            } label: {
+                                Text(episodes[index].name)
+                                    .font(.system(size: 12, weight: .medium))
+                                    .foregroundColor(index == episodeIndex ? .white : DDVTheme.textSecondary)
+                                    .padding(.horizontal, 12)
+                                    .frame(height: 30)
+                                    .background(index == episodeIndex ? DDVTheme.accent : DDVTheme.surface)
+                                    .cornerRadius(8)
+                            }
+                            .buttonStyle(PlainButtonStyle())
+                        }
+                    }
+                }
+            }
+
+            if qualityOptions.count <= 1 && qualityEpisodeIndices.isEmpty {
+                Text("当前线路仅提供单一画质")
+                    .font(.system(size: 11))
+                    .foregroundColor(DDVTheme.textSecondary)
+            }
+        }
+        .padding(12)
         .background(Color.black.opacity(0.62))
         .cornerRadius(12)
         .padding(.bottom, 8)
@@ -412,9 +579,20 @@ struct PlayerView: View {
 
     // MARK: - 控制逻辑
 
+    private func togglePanel(_ panel: PlayerPanel) {
+        withAnimation(.easeInOut(duration: 0.2)) {
+            activePanel = (activePanel == panel) ? nil : panel
+        }
+        controlsVisible = true
+        scheduleHide()
+    }
+
     private func toggleControls() {
         withAnimation(.easeInOut(duration: 0.2)) {
             controlsVisible.toggle()
+            if !controlsVisible {
+                activePanel = nil
+            }
         }
         if controlsVisible {
             scheduleHide()
@@ -425,10 +603,9 @@ struct PlayerView: View {
         hideToken += 1
         let token = hideToken
         DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
-            if token == hideToken {
+            if token == hideToken && activePanel == nil && !isDragging {
                 withAnimation(.easeInOut(duration: 0.25)) {
                     controlsVisible = false
-                    showEpisodes = false
                 }
             }
         }
@@ -453,10 +630,65 @@ struct PlayerView: View {
             model.failed = true
             return
         }
+
+        playbackToken += 1
+        let token = playbackToken
+        let episodeURL = episode.url
+
+        qualityOptions = []
+        selectedQualityID = nil
         sliderValue = 0
-        model.load(urlString: episode.url)
         history.record(video, groupIndex: groupIndex, episodeIndex: episodeIndex)
         controlsVisible = true
+        scheduleHide()
+
+        // 先解析 m3u8 主列表，优先 4K / 最高画质
+        Task { @MainActor in
+            let options = await QualityParser.fetchQualities(episodeURL: episodeURL)
+            guard token == playbackToken else { return }
+            qualityOptions = options
+            let chosen = preferredQuality(from: options) ?? options.first
+            let playURL = chosen?.url ?? episodeURL
+            selectedQualityID = chosen?.id
+            model.load(urlString: playURL, startAt: 0)
+        }
+    }
+
+    private func preferredQuality(from options: [QualityOption]) -> QualityOption? {
+        if let height = preferredQualityHeight, let matched = options.first(where: { $0.height == height }) {
+            return matched
+        }
+        return options.first
+    }
+
+    private func preferredEpisodeIndex(in group: PlayGroup) -> Int {
+        if let index = group.episodes.firstIndex(where: { $0.name.localizedCaseInsensitiveContains("4k") }) {
+            return index
+        }
+        return 0
+    }
+
+    private func selectEpisode(_ index: Int) {
+        guard index != episodeIndex, index < episodes.count else { return }
+        episodeIndex = index
+        activePanel = nil
+        startPlayback()
+    }
+
+    private func selectGroup(_ index: Int) {
+        guard index != groupIndex, index < groups.count else { return }
+        groupIndex = index
+        episodeIndex = preferredEpisodeIndex(in: groups[index])
+        activePanel = nil
+        startPlayback()
+    }
+
+    private func selectQuality(_ option: QualityOption) {
+        let resume = model.currentTime
+        selectedQualityID = option.id
+        preferredQualityHeight = option.height
+        activePanel = nil
+        model.load(urlString: option.url, startAt: resume)
         scheduleHide()
     }
 
@@ -510,8 +742,9 @@ final class PlayerModel: ObservableObject {
     private var timeControlCancellable: AnyCancellable?
     private var itemStatusCancellable: AnyCancellable?
     private var timeObserver: Any?
+    private var pendingSeek: Double?
 
-    func load(urlString: String) {
+    func load(urlString: String, startAt: Double = 0) {
         guard let url = URL(string: urlString) else {
             failed = true
             return
@@ -519,8 +752,9 @@ final class PlayerModel: ObservableObject {
 
         failed = false
         isBuffering = true
-        currentTime = 0
+        currentTime = startAt
         duration = 0
+        pendingSeek = startAt > 0.5 ? startAt : nil
 
         let item = AVPlayerItem(url: url)
         player.replaceCurrentItem(with: item)
@@ -538,6 +772,11 @@ final class PlayerModel: ObservableObject {
                     self.isPlaying = false
                 case .readyToPlay:
                     self.failed = false
+                    if let target = self.pendingSeek {
+                        self.pendingSeek = nil
+                        let time = CMTime(seconds: target, preferredTimescale: 600)
+                        self.player.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero)
+                    }
                 default:
                     break
                 }

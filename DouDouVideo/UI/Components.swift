@@ -38,6 +38,10 @@ struct PosterCard: View {
     let width: CGFloat
     var rank: Int? = nil
 
+    private var is4K: Bool {
+        video.name.localizedCaseInsensitiveContains("4k") || video.remarks.localizedCaseInsensitiveContains("4k")
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             ZStack(alignment: .topLeading) {
@@ -56,12 +60,12 @@ struct PosterCard: View {
                         .padding(6)
                 }
 
-                Text("免费")
+                Text(is4K ? "4K" : "免费")
                     .font(.system(size: 9, weight: .bold))
                     .foregroundColor(.white)
                     .padding(.horizontal, 5)
                     .padding(.vertical, 2)
-                    .background(DDVTheme.accent)
+                    .background(is4K ? DDVTheme.accentPink : DDVTheme.accent)
                     .clipShape(Capsule())
                     .padding(6)
                     .frame(maxWidth: .infinity, alignment: .trailing)

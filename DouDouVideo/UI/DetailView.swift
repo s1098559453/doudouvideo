@@ -14,6 +14,7 @@ struct DetailView: View {
 
     @EnvironmentObject private var favorites: FavoritesStore
     @EnvironmentObject private var history: HistoryStore
+    @Environment(\.dismiss) private var dismiss
 
     @State private var detail: VideoItem?
     @State private var groupIndex = 0
@@ -34,6 +35,12 @@ struct DetailView: View {
 
     private var current: VideoItem {
         detail ?? video
+    }
+
+    private var is4K: Bool {
+        current.name.localizedCaseInsensitiveContains("4k")
+            || current.remarks.localizedCaseInsensitiveContains("4k")
+            || episodes.contains { $0.name.localizedCaseInsensitiveContains("4k") }
     }
 
     private var groups: [PlayGroup] {
@@ -69,6 +76,22 @@ struct DetailView: View {
         }
         .navigationTitle(current.name)
         .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(true)
+        .toolbar {
+            ToolbarItem(placement: .navigationBarLeading) {
+                Button {
+                    dismiss()
+                } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundColor(.white)
+                        .frame(width: 34, height: 34)
+                        .background(DDVTheme.surface)
+                        .clipShape(Circle())
+                }
+                .buttonStyle(PlainButtonStyle())
+            }
+        }
         .onAppear {
             Task { await load() }
         }
@@ -135,7 +158,7 @@ struct DetailView: View {
                             .lineLimit(1)
                     }
 
-                    Text("免费观看 · 无需会员")
+                    Text(is4K ? "4K超清 · 免费观看 · 无需会员" : "免费观看 · 无需会员")
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundColor(DDVTheme.accent)
                 }
@@ -340,6 +363,12 @@ struct DetailView: View {
         var index = 0
         if let historyItem = history.item(for: current), historyItem.groupIndex == safeGroup {
             index = min(historyItem.episodeIndex, eps.count - 1)
+        }
+
+        // 有 4K 片源时优先用 4K
+        if !eps[index].name.localizedCaseInsensitiveContains("4k"),
+           let fourK = eps.firstIndex(where: { $0.name.localizedCaseInsensitiveContains("4k") }) {
+            index = fourK
         }
 
         playing = PlaybackRequest(video: current, groupIndex: safeGroup, episodeIndex: index)

@@ -134,14 +134,11 @@ enum VideoCategories {
         ]),
         CategoryGroup(title: "纪录片", subs: [
             CategorySub(name: "纪录片", type: 20)
-        ]),
-        CategoryGroup(title: "4K专区", subs: [
-            CategorySub(name: "4K电影", type: 62, base: APIPreset.zuida.rawValue)
         ])
     ]
 
     /// 首页快捷入口
     static let homeChips: [(title: String, groupIndex: Int)] = [
-        ("电影", 0), ("电视剧", 1), ("综艺", 2), ("动漫", 3), ("短剧", 4), ("纪录片", 5), ("4K专区", 6)
+        ("电影", 0), ("电视剧", 1), ("综艺", 2), ("动漫", 3), ("短剧", 4), ("纪录片", 5)
     ]
 }

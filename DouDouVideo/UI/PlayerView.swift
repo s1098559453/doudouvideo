@@ -65,10 +65,6 @@ struct PlayerView: View {
         return indices.count >= 2 ? indices : []
     }
 
-    private var hasQualityChoices: Bool {
-        qualityOptions.count > 1 || !qualityEpisodeIndices.isEmpty
-    }
-
     var body: some View {
         GeometryReader { geo in
             let fullW = max(geo.size.width, geo.size.height)
@@ -232,10 +228,8 @@ struct PlayerView: View {
 
             Spacer()
 
-            if hasQualityChoices {
-                topButton(title: activePanel == .quality ? "收起" : "画质", icon: "sparkles") {
-                    togglePanel(.quality)
-                }
+            topButton(title: activePanel == .quality ? "收起" : "画质", icon: "sparkles") {
+                togglePanel(.quality)
             }
 
             if groups.count > 1 {
@@ -523,7 +517,10 @@ struct PlayerView: View {
                 .font(.system(size: 13, weight: .bold))
                 .foregroundColor(.white)
 
-            if qualityOptions.count > 1 {
+            if !qualityOptions.isEmpty {
+                Text("清晰度")
+                    .font(.system(size: 11))
+                    .foregroundColor(DDVTheme.textSecondary)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(qualityOptions) { option in
@@ -545,6 +542,9 @@ struct PlayerView: View {
             }
 
             if !qualityEpisodeIndices.isEmpty {
+                Text("片源画质")
+                    .font(.system(size: 11))
+                    .foregroundColor(DDVTheme.textSecondary)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(qualityEpisodeIndices, id: \.self) { index in
@@ -565,10 +565,19 @@ struct PlayerView: View {
                 }
             }
 
-            if qualityOptions.count <= 1 && qualityEpisodeIndices.isEmpty {
-                Text("当前线路仅提供单一画质")
-                    .font(.system(size: 11))
-                    .foregroundColor(DDVTheme.textSecondary)
+            if qualityOptions.isEmpty && qualityEpisodeIndices.isEmpty {
+                HStack(spacing: 8) {
+                    Text("自动")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 12)
+                        .frame(height: 30)
+                        .background(DDVTheme.accent)
+                        .cornerRadius(8)
+                    Text("当前线路单一清晰度")
+                        .font(.system(size: 11))
+                        .foregroundColor(DDVTheme.textSecondary)
+                }
             }
         }
         .padding(12)

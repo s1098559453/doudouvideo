@@ -225,20 +225,22 @@ struct ChannelView: View {
             LoadingView(text: "正在搜索…")
         } else {
             let scoped = scopedResults(searchResults)
-            let display = scoped.isEmpty ? searchResults : scoped
-            if display.isEmpty {
+            if scoped.isEmpty {
                 VStack(spacing: 10) {
                     Image(systemName: "magnifyingglass")
                         .font(.system(size: 34))
                         .foregroundColor(DDVTheme.textSecondary)
-                    Text("没有找到相关影视")
+                    Text("「\(currentGroup.title)」下没有找到相关影视")
                         .font(.system(size: 14))
                         .foregroundColor(DDVTheme.textSecondary)
+                    Text("当前只显示该分类内的搜索结果")
+                        .font(.system(size: 11))
+                        .foregroundColor(DDVTheme.textSecondary.opacity(0.8))
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView(showsIndicators: false) {
-                    Text(scoped.isEmpty ? "全部线路结果 · 共 \(display.count) 个" : "「\(currentGroup.title)」相关 · 共 \(display.count) 个")
+                    Text("「\(currentGroup.title)」相关 · 共 \(scoped.count) 个")
                         .font(.system(size: 11))
                         .foregroundColor(DDVTheme.textSecondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -246,7 +248,7 @@ struct ChannelView: View {
                         .padding(.bottom, 6)
 
                     LazyVGrid(columns: columns, spacing: 14) {
-                        ForEach(display) { item in
+                        ForEach(scoped) { item in
                             NavigationLink(destination: DetailView(video: item)) {
                                 PosterCard(video: item, width: cardWidth)
                             }

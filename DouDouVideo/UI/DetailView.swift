@@ -56,42 +56,29 @@ struct DetailView: View {
         ZStack {
             DDVTheme.background.ignoresSafeArea()
 
-            ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 16) {
-                    header
-                    actionRow
+            VStack(spacing: 0) {
+                topBar
 
-                    if !current.content.isEmpty {
-                        descSection
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 16) {
+                        header
+                        actionRow
+
+                        if !current.content.isEmpty {
+                            descSection
+                        }
+
+                        episodesSection
+
+                        if !related.isEmpty {
+                            relatedSection
+                        }
                     }
-
-                    episodesSection
-
-                    if !related.isEmpty {
-                        relatedSection
-                    }
+                    .padding(.bottom, 30)
                 }
-                .padding(.bottom, 30)
             }
         }
-        .navigationTitle(current.name)
-        .navigationBarTitleDisplayMode(.inline)
-        .navigationBarBackButtonHidden(true)
-        .toolbar {
-            ToolbarItem(placement: .navigationBarLeading) {
-                Button {
-                    dismiss()
-                } label: {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundColor(.white)
-                        .frame(width: 34, height: 34)
-                        .background(DDVTheme.surface)
-                        .clipShape(Circle())
-                }
-                .buttonStyle(PlainButtonStyle())
-            }
-        }
+        .navigationBarHidden(true)
         .onAppear {
             Task { await load() }
         }
@@ -103,6 +90,36 @@ struct DetailView: View {
             )
             .environmentObject(history)
         }
+    }
+
+    private var topBar: some View {
+        HStack(spacing: 10) {
+            Button {
+                dismiss()
+            } label: {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundColor(.white)
+                    .frame(width: 34, height: 34)
+                    .background(DDVTheme.surface)
+                    .clipShape(Circle())
+            }
+            .buttonStyle(PlainButtonStyle())
+
+            Spacer()
+
+            Text(current.name)
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundColor(.white)
+                .lineLimit(1)
+
+            Spacer()
+
+            Color.clear
+                .frame(width: 34, height: 34)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
     }
 
     // MARK: - 头部

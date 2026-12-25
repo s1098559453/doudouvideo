@@ -10,6 +10,7 @@
 		EE632A7481F97D396FBA1B77 /* AppRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0753D99CAE2A365056933AE /* AppRouter.swift */; };
 		5DB4748293C60AB10310C60B /* DouDouVideoApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = E49FA6ECC3D41459B9B16CD9 /* DouDouVideoApp.swift */; };
 		FD92B07059F498B168A0FC5D /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F47F34294C2BF744314F89D /* Models.swift */; };
+		56DB08C5E48A5498A10442A3 /* DanmakuService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F8E2A757B6641CBA9CB3243 /* DanmakuService.swift */; };
 		F41098BFA31A895B232B8CD4 /* FavoritesStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7B40C61FE9E6303D8161420 /* FavoritesStore.swift */; };
 		FD211E841BA3DC190E40C1FE /* HistoryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A305ACF24E53FC740C640870 /* HistoryStore.swift */; };
 		CC0EB0D060569B8E4B54AA32 /* QualityParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 699EFB44F955596D99656024 /* QualityParser.swift */; };
@@ -32,6 +33,7 @@
 		D0753D99CAE2A365056933AE /* AppRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppRouter.swift; sourceTree = "<group>"; };
 		E49FA6ECC3D41459B9B16CD9 /* DouDouVideoApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DouDouVideoApp.swift; sourceTree = "<group>"; };
 		8F47F34294C2BF744314F89D /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		4F8E2A757B6641CBA9CB3243 /* DanmakuService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DanmakuService.swift; sourceTree = "<group>"; };
 		B7B40C61FE9E6303D8161420 /* FavoritesStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoritesStore.swift; sourceTree = "<group>"; };
 		A305ACF24E53FC740C640870 /* HistoryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryStore.swift; sourceTree = "<group>"; };
 		699EFB44F955596D99656024 /* QualityParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QualityParser.swift; sourceTree = "<group>"; };
@@ -104,6 +106,7 @@
 		609874F33224C0C09F1FEE42 /* Services */ = {
 			isa = PBXGroup;
 			children = (
+				4F8E2A757B6641CBA9CB3243 /* DanmakuService.swift */,
 				B7B40C61FE9E6303D8161420 /* FavoritesStore.swift */,
 				A305ACF24E53FC740C640870 /* HistoryStore.swift */,
 				699EFB44F955596D99656024 /* QualityParser.swift */,
@@ -211,6 +214,7 @@
 				EE632A7481F97D396FBA1B77 /* AppRouter.swift in Sources */,
 				5DB4748293C60AB10310C60B /* DouDouVideoApp.swift in Sources */,
 				FD92B07059F498B168A0FC5D /* Models.swift in Sources */,
+				56DB08C5E48A5498A10442A3 /* DanmakuService.swift in Sources */,
 				F41098BFA31A895B232B8CD4 /* FavoritesStore.swift in Sources */,
 				FD211E841BA3DC190E40C1FE /* HistoryStore.swift in Sources */,
 				CC0EB0D060569B8E4B54AA32 /* QualityParser.swift in Sources */,
@@ -292,7 +296,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.8;
+				MARKETING_VERSION = 1.0.9;
 				PRODUCT_BUNDLE_IDENTIFIER = com.doudou.video;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -317,7 +321,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.8;
+				MARKETING_VERSION = 1.0.9;
 				PRODUCT_BUNDLE_IDENTIFIER = com.doudou.video;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;

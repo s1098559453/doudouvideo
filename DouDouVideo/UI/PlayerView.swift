@@ -26,6 +26,8 @@ struct PlayerView: View {
     @State private var preferredQualityHeight: Int?
     @State private var playbackToken = 0
     @State private var autoOriented = false
+    @State private var danmaku: [DanmakuComment] = []
+    @State private var danmakuTask = 0
 
     init(video: VideoItem, groupIndex: Int, episodeIndex: Int) {
         self.video = video
@@ -74,6 +76,7 @@ struct PlayerView: View {
             ZStack {
                 Color.black
                 PlayerSurface(player: model.player, holder: holder)
+                DanmakuOverlay(comments: danmaku, currentTime: model.currentTime, isPlaying: model.isPlaying)
                 overlay(width: fullW)
             }
             .frame(width: fullW, height: fullH)
@@ -683,6 +686,17 @@ struct PlayerView: View {
             let playURL = chosen?.url ?? episodeURL
             selectedQualityID = chosen?.id
             model.load(urlString: playURL, startAt: 0)
+        }
+
+        // 加载弹幕
+        danmakuTask += 1
+        let dmToken = danmakuTask
+        let title = video.name
+        let episodeName = episode.name
+        Task { @MainActor in
+            let comments = await DanmakuService.fetchComments(title: title, episode: episodeName)
+            guard dmToken == danmakuTask else { return }
+            danmaku = comments
         }
     }
 

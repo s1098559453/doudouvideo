@@ -21,9 +21,52 @@ struct ShareSheet: UIViewControllerRepresentable {
     func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
 }
 
+/// 发弹幕面板
+struct DanmakuInputSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var text = ""
+    let onSend: (String) -> Void
+
+    var body: some View {
+        ZStack {
+            DDVTheme.background.ignoresSafeArea()
+            VStack(spacing: 16) {
+                Text("发弹幕")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundColor(DDVTheme.textPrimary)
+                    .padding(.top, 16)
+
+                TextField("说点什么…", text: $text)
+                    .textFieldStyle(.roundedBorder)
+                    .padding(.horizontal, 16)
+
+                Button {
+                    let content = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !content.isEmpty {
+                        onSend(content)
+                    }
+                    dismiss()
+                } label: {
+                    Text("发送")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 30)
+                        .padding(.vertical, 10)
+                        .background(DDVTheme.accent)
+                        .cornerRadius(18)
+                }
+                .buttonStyle(PlainButtonStyle())
+
+                Spacer()
+            }
+        }
+    }
+}
+
 /// 内嵌播放器（详情页顶部，参考猫猫影视）
 struct InlinePlayerView: View {
     @ObservedObject var model: PlayerModel
+    let danmaku: [DanmakuComment]
     let onBack: () -> Void
     let onFullscreen: () -> Void
 
@@ -36,6 +79,7 @@ struct InlinePlayerView: View {
         ZStack {
             Color.black
             PlayerSurface(player: model.player, holder: holder)
+            DanmakuOverlay(comments: danmaku, currentTime: model.currentTime, isPlaying: model.isPlaying)
             overlay
         }
         .onReceive(model.$currentTime) { time in
@@ -136,14 +180,15 @@ struct InlinePlayerView: View {
 
                         Button(action: onFullscreen) {
                             Image(systemName: "arrow.up.left.and.arrow.down.right")
-                                .font(.system(size: 13, weight: .semibold))
+                                .font(.system(size: 15, weight: .semibold))
                                 .foregroundColor(.white)
-                                .frame(width: 28, height: 28)
+                                .frame(width: 36, height: 36)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(PlainButtonStyle())
                     }
                     .padding(.horizontal, 8)
-                    .padding(.bottom, 8)
+                    .padding(.bottom, 4)
                 }
             }
         }
@@ -162,7 +207,7 @@ struct InlinePlayerView: View {
     }
 }
 
-/// 影视详情页（参考猫猫影视）：顶部内嵌播放器 + 视频/讨论 + 换源/下载/收藏/分享 + 选集 + 作品信息 + 演职人员
+/// 影视详情页（参考猫猫影视）：顶部内嵌播放器 + 视频/讨论 + 换源/下载/收藏/分享 + 选集/画质 + 作品信息 + 演职人员
 struct DetailView: View {
     let video: VideoItem
 
@@ -175,14 +220,27 @@ struct DetailView: View {
     @State private var groupIndex = 0
     @State private var episodeIndex = 0
     @State private var selectedTab = 0
-    @State private var showSourceSheet = false
-    @State private var showShare = false
+    @State private var sheet: DetailSheet?
     @State private var showAlert = false
     @State private var alertText = ""
     @State private var showFullDesc = false
     @State private var related: [VideoItem] = []
     @State private var cover: DetailCover?
     @State private var started = false
+    @State private var danmaku: [DanmakuComment] = []
+    @State private var danmakuTask: Int = 0
+    @State private var qualityVariants: [QualityOption] = []
+    @State private var selectedVariantID: String?
+    @State private var currentPlayURL: String?
+
+    private enum DetailSheet: String, Identifiable {
+        case source
+        case quality
+        case share
+        case danmaku
+
+        var id: String { rawValue }
+    }
 
     private enum DetailCover: Identifiable {
         case player(PlaybackRequest)
@@ -225,9 +283,23 @@ struct DetailView: View {
         return episodes[min(episodeIndex, episodes.count - 1)]
     }
 
-    private var currentGroupName: String {
-        guard !groups.isEmpty else { return "线路" }
-        return groups[min(groupIndex, groups.count - 1)].name
+    private var qualityEpisodeIndices: [Int] {
+        guard episodes.count >= 2, episodes.count <= 8 else { return [] }
+        let indices = episodes.indices.filter { QualityParser.isQualityLabel(episodes[$0].name) }
+        return indices.count >= 1 ? indices : []
+    }
+
+    private var qualityLabelText: String {
+        if let episode = currentEpisode, QualityParser.isQualityLabel(episode.name) {
+            return episode.name
+        }
+        if let id = selectedVariantID, let option = qualityVariants.first(where: { $0.id == id }) {
+            return option.label
+        }
+        if let first = qualityVariants.first {
+            return first.label
+        }
+        return "画质"
     }
 
     var body: some View {
@@ -237,6 +309,7 @@ struct DetailView: View {
             VStack(spacing: 0) {
                 InlinePlayerView(
                     model: inlineModel,
+                    danmaku: danmaku,
                     onBack: {
                         inlineModel.stop()
                         dismiss()
@@ -247,10 +320,34 @@ struct DetailView: View {
                     }
                 )
                 .frame(height: UIScreen.main.bounds.width * 9 / 16)
+                .fullScreenCover(item: $cover, onDismiss: {
+                    if inlineModel.player.currentItem == nil {
+                        playCurrent()
+                    } else {
+                        inlineModel.player.play()
+                    }
+                }) { item in
+                    switch item {
+                    case .player(let request):
+                        PlayerView(
+                            video: request.video,
+                            groupIndex: request.groupIndex,
+                            episodeIndex: request.episodeIndex
+                        )
+                        .environmentObject(history)
+                    case .related(let video):
+                        DetailView(video: video)
+                            .environmentObject(favorites)
+                            .environmentObject(history)
+                    }
+                }
 
                 ScrollView(showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 0) {
                         tabBar
+                            .alert(isPresented: $showAlert) {
+                                Alert(title: Text(alertText), dismissButton: .default(Text("好")))
+                            }
 
                         if selectedTab == 1 {
                             VStack(spacing: 10) {
@@ -293,35 +390,19 @@ struct DetailView: View {
         .onDisappear {
             inlineModel.stop()
         }
-        .fullScreenCover(item: $cover, onDismiss: {
-            if inlineModel.player.currentItem == nil {
-                playCurrent()
-            } else {
-                inlineModel.player.play()
-            }
-        }) { item in
+        .sheet(item: $sheet) { item in
             switch item {
-            case .player(let request):
-                PlayerView(
-                    video: request.video,
-                    groupIndex: request.groupIndex,
-                    episodeIndex: request.episodeIndex
-                )
-                .environmentObject(history)
-            case .related(let video):
-                DetailView(video: video)
-                    .environmentObject(favorites)
-                    .environmentObject(history)
+            case .source:
+                sourceSheet
+            case .quality:
+                qualitySheet
+            case .share:
+                ShareSheet(items: ["\(current.name) - 豆豆视频"])
+            case .danmaku:
+                DanmakuInputSheet { content in
+                    sendDanmaku(content)
+                }
             }
-        }
-        .sheet(isPresented: $showSourceSheet) {
-            sourceSheet
-        }
-        .sheet(isPresented: $showShare) {
-            ShareSheet(items: ["\(current.name) - 豆豆视频"])
-        }
-        .alert(isPresented: $showAlert) {
-            Alert(title: Text(alertText), dismissButton: .default(Text("好")))
         }
     }
 
@@ -356,8 +437,7 @@ struct DetailView: View {
             Spacer()
 
             Button {
-                alertText = "弹幕功能暂未开放"
-                showAlert = true
+                sheet = .danmaku
             } label: {
                 HStack(spacing: 6) {
                     Text("点我发弹幕")
@@ -420,7 +500,7 @@ struct DetailView: View {
     private var actionRow: some View {
         HStack(spacing: 0) {
             actionButton(icon: "arrow.triangle.2.circlepath", title: "换源") {
-                showSourceSheet = true
+                sheet = .source
             }
             actionButton(icon: "arrow.down.circle", title: "下载") {
                 alertText = "下载功能暂未开放"
@@ -430,7 +510,7 @@ struct DetailView: View {
                 favorites.toggle(current)
             }
             actionButton(icon: "square.and.arrow.up", title: "分享") {
-                showShare = true
+                sheet = .share
             }
         }
         .padding(.vertical, 14)
@@ -452,7 +532,7 @@ struct DetailView: View {
         .buttonStyle(PlainButtonStyle())
     }
 
-    // MARK: - 选集
+    // MARK: - 选集 + 画质
 
     private var episodesSection: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -462,10 +542,11 @@ struct DetailView: View {
                     .foregroundColor(DDVTheme.textPrimary)
                 Spacer()
                 Button {
-                    showSourceSheet = true
+                    Task { await loadVariants() }
+                    sheet = .quality
                 } label: {
                     HStack(spacing: 2) {
-                        Text(currentGroupName)
+                        Text(qualityLabelText)
                             .font(.system(size: 13))
                             .foregroundColor(DDVTheme.textSecondary)
                             .lineLimit(1)
@@ -683,6 +764,85 @@ struct DetailView: View {
         }
     }
 
+    // MARK: - 画质选择
+
+    private var qualitySheet: some View {
+        ZStack {
+            DDVTheme.background.ignoresSafeArea()
+
+            VStack(spacing: 0) {
+                Text("画质选择")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundColor(DDVTheme.textPrimary)
+                    .padding(.vertical, 14)
+
+                Rectangle()
+                    .fill(Color.black.opacity(0.06))
+                    .frame(height: 0.5)
+
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
+                        if !qualityEpisodeIndices.isEmpty {
+                            Text("片源画质")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundColor(DDVTheme.textSecondary)
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 8) {
+                                    ForEach(qualityEpisodeIndices, id: \.self) { index in
+                                        Button {
+                                            selectEpisode(index)
+                                            sheet = nil
+                                        } label: {
+                                            Text(episodes[index].name)
+                                                .font(.system(size: 14, weight: index == episodeIndex ? .semibold : .regular))
+                                                .foregroundColor(index == episodeIndex ? DDVTheme.accent : DDVTheme.textPrimary)
+                                                .padding(.horizontal, 14)
+                                                .frame(height: 36)
+                                                .background(index == episodeIndex ? DDVTheme.chipSelectedBackground : DDVTheme.surface)
+                                                .cornerRadius(8)
+                                        }
+                                        .buttonStyle(PlainButtonStyle())
+                                    }
+                                }
+                            }
+                        }
+
+                        if !qualityVariants.isEmpty {
+                            Text("清晰度")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundColor(DDVTheme.textSecondary)
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 8) {
+                                    ForEach(qualityVariants) { option in
+                                        Button {
+                                            selectQuality(option)
+                                        } label: {
+                                            Text(option.label)
+                                                .font(.system(size: 14, weight: selectedVariantID == option.id ? .semibold : .regular))
+                                                .foregroundColor(selectedVariantID == option.id ? DDVTheme.accent : DDVTheme.textPrimary)
+                                                .padding(.horizontal, 14)
+                                                .frame(height: 36)
+                                                .background(selectedVariantID == option.id ? DDVTheme.chipSelectedBackground : DDVTheme.surface)
+                                                .cornerRadius(8)
+                                        }
+                                        .buttonStyle(PlainButtonStyle())
+                                    }
+                                }
+                            }
+                        }
+
+                        if qualityEpisodeIndices.isEmpty && qualityVariants.isEmpty {
+                            Text("当前线路单一画质")
+                                .font(.system(size: 13))
+                                .foregroundColor(DDVTheme.textSecondary)
+                        }
+                    }
+                    .padding(16)
+                }
+            }
+        }
+    }
+
     // MARK: - 数据
 
     @MainActor
@@ -727,7 +887,49 @@ struct DetailView: View {
     private func playCurrent() {
         guard let episode = currentEpisode else { return }
         history.record(current, groupIndex: groupIndex, episodeIndex: episodeIndex)
+        qualityVariants = []
+        selectedVariantID = nil
+        currentPlayURL = episode.url
         inlineModel.load(urlString: episode.url, startAt: 0)
+        loadDanmaku(for: episode)
+    }
+
+    private func loadDanmaku(for episode: Episode) {
+        danmakuTask += 1
+        let token = danmakuTask
+        let title = current.name
+        let episodeName = episode.name
+        Task { @MainActor in
+            let comments = await DanmakuService.fetchComments(title: title, episode: episodeName)
+            guard token == danmakuTask else { return }
+            danmaku = comments
+        }
+    }
+
+    private func sendDanmaku(_ content: String) {
+        let comment = DanmakuComment(
+            id: UUID().uuidString,
+            time: inlineModel.currentTime + 0.3,
+            text: content,
+            color: 16777215
+        )
+        danmaku.append(comment)
+        danmaku.sort { $0.time < $1.time }
+    }
+
+    @MainActor
+    private func loadVariants() async {
+        guard let episode = currentEpisode else {
+            qualityVariants = []
+            return
+        }
+        let options = await QualityParser.fetchQualities(episodeURL: episode.url)
+        qualityVariants = options
+        if let currentURL = currentPlayURL, let matched = options.first(where: { $0.url == currentURL }) {
+            selectedVariantID = matched.id
+        } else {
+            selectedVariantID = options.first?.id
+        }
     }
 
     private func selectEpisode(_ index: Int) {
@@ -740,7 +942,15 @@ struct DetailView: View {
         guard index < groups.count else { return }
         groupIndex = index
         episodeIndex = preferredEpisodeIndex(in: groups[index])
-        showSourceSheet = false
+        sheet = nil
         playCurrent()
+    }
+
+    private func selectQuality(_ option: QualityOption) {
+        let resume = inlineModel.currentTime
+        selectedVariantID = option.id
+        currentPlayURL = option.url
+        inlineModel.load(urlString: option.url, startAt: resume)
+        sheet = nil
     }
 }

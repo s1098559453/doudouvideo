@@ -39,7 +39,7 @@ struct ProfileView: View {
     private var profileHeader: some View {
         HStack(spacing: 14) {
             ZStack {
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                Circle()
                     .fill(DDVTheme.cardGradient)
                     .frame(width: 64, height: 64)
                 Text("豆")
@@ -50,7 +50,7 @@ struct ProfileView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("豆豆视频")
                     .font(.system(size: 20, weight: .bold))
-                    .foregroundColor(.white)
+                    .foregroundColor(DDVTheme.textPrimary)
                 Text("作者：曹逗逗")
                     .font(.system(size: 12))
                     .foregroundColor(DDVTheme.textSecondary)
@@ -79,7 +79,7 @@ struct ProfileView: View {
         VStack(spacing: 4) {
             Text(value)
                 .font(.system(size: 20, weight: .heavy))
-                .foregroundColor(.white)
+                .foregroundColor(DDVTheme.textPrimary)
             Text(title)
                 .font(.system(size: 11))
                 .foregroundColor(DDVTheme.textSecondary)
@@ -143,11 +143,11 @@ struct ProfileView: View {
                     .font(.system(size: 16))
                     .foregroundColor(DDVTheme.accent)
                     .frame(width: 32, height: 32)
-                    .background(DDVTheme.surfaceLight)
+                    .background(DDVTheme.chipSelectedBackground)
                     .cornerRadius(8)
                 Text("设置")
                     .font(.system(size: 15, weight: .medium))
-                    .foregroundColor(.white)
+                    .foregroundColor(DDVTheme.textPrimary)
                 Spacer()
                 Image(systemName: "chevron.right")
                     .font(.system(size: 12, weight: .semibold))

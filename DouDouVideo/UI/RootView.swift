@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 根视图：可左右滑动切换的底部三栏（首页 / 频道 / 我的）+ 自定义底部导航栏
+/// 根视图：可左右滑动切换的底部三栏（首页 / 排行榜 / 我的）+ 自定义底部导航栏
 struct RootView: View {
     @StateObject private var store = VideoStore()
     @StateObject private var favorites = FavoritesStore()
@@ -13,7 +13,7 @@ struct RootView: View {
                 HomeView()
                     .tag(0)
 
-                ChannelView()
+                RankingView()
                     .tag(1)
 
                 ProfileView()
@@ -44,15 +44,20 @@ struct RootView: View {
     }
 
     private var tabBar: some View {
-        HStack(spacing: 0) {
-            tabButton(index: 0, icon: "house.fill", title: "首页")
-            tabButton(index: 1, icon: "square.grid.2x2.fill", title: "频道")
-            tabButton(index: 2, icon: "person.fill", title: "我的")
+        VStack(spacing: 0) {
+            Rectangle()
+                .fill(Color.black.opacity(0.06))
+                .frame(height: 0.5)
+            HStack(spacing: 0) {
+                tabButton(index: 0, icon: "house.fill", title: "首页")
+                tabButton(index: 1, icon: "chart.bar.fill", title: "排行榜")
+                tabButton(index: 2, icon: "person.fill", title: "我的")
+            }
+            .padding(.top, 8)
+            .padding(.bottom, 6)
         }
-        .padding(.top, 8)
-        .padding(.bottom, 6)
         .background(
-            DDVTheme.surface.opacity(0.98)
+            DDVTheme.background
                 .ignoresSafeArea(edges: .bottom)
         )
     }

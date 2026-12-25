@@ -14,12 +14,11 @@ enum AppCover: Identifiable {
     }
 }
 
-/// 全局导航：底部 Tab、详情页 / 搜索页弹层、频道分类切换请求
+/// 全局导航：底部 Tab、详情页 / 搜索页弹层
 @MainActor
 final class AppRouter: ObservableObject {
     @Published var tab: Int = 0
     @Published var cover: AppCover?
-    @Published var channelGroup: Int?
 
     func openDetail(_ video: VideoItem) {
         cover = .detail(video)
@@ -28,4 +27,9 @@ final class AppRouter: ObservableObject {
     func openSearch() {
         cover = .search
     }
+}
+
+extension Notification.Name {
+    /// 切换播放线路后广播
+    static let ddvSourceChanged = Notification.Name("ddv.source.changed")
 }

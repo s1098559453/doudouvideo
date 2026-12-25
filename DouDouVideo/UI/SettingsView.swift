@@ -30,7 +30,7 @@ struct SettingsView: View {
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(preset.name)
                                         .font(.system(size: 15, weight: .medium))
-                                        .foregroundColor(.white)
+                                        .foregroundColor(DDVTheme.textPrimary)
                                     Text(preset.note)
                                         .font(.system(size: 11))
                                         .foregroundColor(DDVTheme.textSecondary)
@@ -44,7 +44,7 @@ struct SettingsView: View {
                         }
                         .buttonStyle(PlainButtonStyle())
                     }
-                    Text("切换线路后会自动刷新首页内容；频道页下拉即可刷新。")
+                    Text("切换线路后会自动刷新首页内容；分类页下拉即可刷新。")
                         .font(.system(size: 11))
                         .foregroundColor(DDVTheme.textSecondary)
                 }
@@ -117,7 +117,7 @@ struct SettingsView: View {
     private func infoRow(title: String, value: String) -> some View {
         HStack {
             Text(title)
-                .foregroundColor(.white)
+                .foregroundColor(DDVTheme.textPrimary)
             Spacer()
             Text(value)
                 .foregroundColor(DDVTheme.textSecondary)

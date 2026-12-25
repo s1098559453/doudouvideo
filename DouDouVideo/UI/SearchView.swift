@@ -74,10 +74,10 @@ struct SearchView: View {
                 TextField("", text: $query)
                     .focused($focused)
                     .placeholder(when: query.isEmpty) {
-                        Text("搜索电影、电视剧、综艺")
+                        Text("请输入关键字")
                             .foregroundColor(DDVTheme.textSecondary)
                     }
-                    .foregroundColor(.white)
+                    .foregroundColor(DDVTheme.textPrimary)
                     .autocapitalization(.none)
                     .disableAutocorrection(true)
                     .submitLabel(.search)
@@ -108,7 +108,7 @@ struct SearchView: View {
                 dismiss()
             }
             .font(.system(size: 14, weight: .medium))
-            .foregroundColor(DDVTheme.textSecondary)
+            .foregroundColor(DDVTheme.accent)
             .buttonStyle(PlainButtonStyle())
         }
         .padding(.horizontal, 16)
@@ -126,7 +126,7 @@ struct SearchView: View {
                         HStack {
                             Text("搜索历史")
                                 .font(.system(size: 15, weight: .bold))
-                                .foregroundColor(.white)
+                                .foregroundColor(DDVTheme.textPrimary)
                             Spacer()
                             Button {
                                 keywords = []
@@ -149,7 +149,7 @@ struct SearchView: View {
                                     } label: {
                                         Text(word)
                                             .font(.system(size: 13))
-                                            .foregroundColor(.white)
+                                            .foregroundColor(DDVTheme.textPrimary)
                                             .padding(.horizontal, 12)
                                             .frame(height: 30)
                                             .background(DDVTheme.surface)
@@ -166,7 +166,7 @@ struct SearchView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("热门搜索")
                         .font(.system(size: 15, weight: .bold))
-                        .foregroundColor(.white)
+                        .foregroundColor(DDVTheme.textPrimary)
                         .padding(.horizontal, 16)
 
                     LazyVGrid(columns: columns, spacing: 10) {
@@ -177,7 +177,7 @@ struct SearchView: View {
                             } label: {
                                 Text(word)
                                     .font(.system(size: 13))
-                                    .foregroundColor(.white)
+                                    .foregroundColor(DDVTheme.textPrimary)
                                     .lineLimit(1)
                                     .frame(maxWidth: .infinity)
                                     .frame(height: 34)

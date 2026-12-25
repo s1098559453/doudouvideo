@@ -9,6 +9,7 @@ struct VideoItem: Identifiable, Codable, Hashable {
     var typeName: String
     var year: String
     var area: String
+    var lang: String?
     var score: String
     var actor: String
     var director: String
@@ -25,6 +26,7 @@ struct VideoItem: Identifiable, Codable, Hashable {
         typeName: String = "",
         year: String = "",
         area: String = "",
+        lang: String? = nil,
         score: String = "",
         actor: String = "",
         director: String = "",
@@ -39,6 +41,7 @@ struct VideoItem: Identifiable, Codable, Hashable {
         self.typeName = typeName
         self.year = year
         self.area = area
+        self.lang = lang
         self.score = score
         self.actor = actor
         self.director = director
@@ -97,6 +100,6 @@ struct CategoryGroup: Identifiable, Hashable {
 /// 首页快捷入口（分组顺序在所有线路中保持一致）
 enum VideoCategories {
     static let homeChips: [(title: String, groupIndex: Int)] = [
-        ("电影", 0), ("电视剧", 1), ("综艺", 2), ("动漫", 3), ("短剧", 4), ("纪录片", 5)
+        ("电影", 0), ("剧集", 1), ("综艺", 2), ("动漫", 3), ("短剧", 4), ("纪录片", 5)
     ]
 }

@@ -32,11 +32,12 @@ struct PosterImage: View {
     }
 }
 
-/// 竖版海报卡片（腾讯视频 / 爱奇艺风格）
+/// 竖版海报卡片（浅色主题，猫猫影视风格）
 struct PosterCard: View {
     let video: VideoItem
     let width: CGFloat
     var rank: Int? = nil
+    var showTitle: Bool = true
 
     private var is4K: Bool {
         video.name.localizedCaseInsensitiveContains("4k") || video.remarks.localizedCaseInsensitiveContains("4k")
@@ -48,54 +49,58 @@ struct PosterCard: View {
                 PosterImage(urlString: video.pic)
                     .frame(width: width, height: width * 1.38)
                     .background(DDVTheme.surfaceLight)
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
 
                 if let rank = rank {
                     Text("\(rank)")
                         .font(.system(size: 13, weight: .heavy))
                         .foregroundColor(.white)
                         .frame(width: 24, height: 24)
-                        .background(rank <= 3 ? DDVTheme.accent : Color.black.opacity(0.55))
+                        .background(rank <= 3 ? DDVTheme.accentPink : Color.black.opacity(0.55))
                         .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                         .padding(6)
                 }
 
-                Text(is4K ? "4K" : "免费")
-                    .font(.system(size: 9, weight: .bold))
-                    .foregroundColor(.white)
-                    .padding(.horizontal, 5)
-                    .padding(.vertical, 2)
-                    .background(is4K ? DDVTheme.accentPink : DDVTheme.accent)
-                    .clipShape(Capsule())
-                    .padding(6)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-
-                if !video.remarks.isEmpty {
-                    Text(video.remarks)
-                        .font(.system(size: 10, weight: .medium))
+                if is4K {
+                    Text("4K")
+                        .font(.system(size: 9, weight: .bold))
                         .foregroundColor(.white)
-                        .lineLimit(1)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 3)
-                        .background(Color.black.opacity(0.55))
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 2)
+                        .background(DDVTheme.accentPink)
                         .clipShape(Capsule())
                         .padding(6)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                }
+
+                if !video.remarks.isEmpty {
+                    ZStack(alignment: .bottom) {
+                        LinearGradient(
+                            colors: [Color.clear, Color.black.opacity(0.72)],
+                            startPoint: .center,
+                            endPoint: .bottom
+                        )
+                        Text(video.remarks)
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundColor(.white)
+                            .lineLimit(1)
+                            .padding(.horizontal, 6)
+                            .padding(.bottom, 5)
+                    }
+                    .frame(width: width, height: 34)
+                    .frame(maxHeight: .infinity, alignment: .bottom)
                 }
             }
             .frame(width: width, height: width * 1.38)
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
 
-            Text(video.name)
-                .font(.system(size: 13, weight: .medium))
-                .foregroundColor(.white)
-                .lineLimit(1)
-                .frame(width: width, alignment: .leading)
-
-            Text(video.typeName.isEmpty ? "精选" : video.typeName)
-                .font(.system(size: 11))
-                .foregroundColor(DDVTheme.textSecondary)
-                .lineLimit(1)
-                .frame(width: width, alignment: .leading)
+            if showTitle {
+                Text(video.name)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundColor(DDVTheme.textPrimary)
+                    .lineLimit(1)
+                    .frame(width: width, alignment: .leading)
+            }
         }
     }
 }
@@ -109,7 +114,7 @@ struct SectionHeader: View {
         HStack(alignment: .firstTextBaseline) {
             Text(title)
                 .font(.system(size: 18, weight: .bold))
-                .foregroundColor(.white)
+                .foregroundColor(DDVTheme.textPrimary)
             if let subtitle = subtitle {
                 Text(subtitle)
                     .font(.system(size: 11))
@@ -149,7 +154,7 @@ struct ErrorView: View {
                 .foregroundColor(DDVTheme.textSecondary)
             Text("加载失败")
                 .font(.system(size: 17, weight: .semibold))
-                .foregroundColor(.white)
+                .foregroundColor(DDVTheme.textPrimary)
             Text(message)
                 .font(.system(size: 12))
                 .foregroundColor(DDVTheme.textSecondary)

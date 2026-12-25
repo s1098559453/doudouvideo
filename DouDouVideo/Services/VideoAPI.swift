@@ -42,7 +42,7 @@ enum APIPreset: String, CaseIterable, Identifiable {
                     CategorySub(name: "战争片", type: 12),
                     CategorySub(name: "动画电影", type: 39)
                 ]),
-                CategoryGroup(title: "电视剧", subs: [
+                CategoryGroup(title: "剧集", subs: [
                     CategorySub(name: "大陆剧", type: 13),
                     CategorySub(name: "欧美剧", type: 14),
                     CategorySub(name: "韩剧", type: 15),
@@ -81,7 +81,7 @@ enum APIPreset: String, CaseIterable, Identifiable {
                     CategorySub(name: "战争片", type: 112),
                     CategorySub(name: "动画片", type: 116)
                 ]),
-                CategoryGroup(title: "电视剧", subs: [
+                CategoryGroup(title: "剧集", subs: [
                     CategorySub(name: "内地剧", type: 201),
                     CategorySub(name: "香港剧", type: 202),
                     CategorySub(name: "台湾剧", type: 203),
@@ -132,7 +132,7 @@ enum APIPreset: String, CaseIterable, Identifiable {
                     CategorySub(name: "惊悚片", type: 20),
                     CategorySub(name: "悬疑片", type: 24)
                 ]),
-                CategoryGroup(title: "电视剧", subs: [
+                CategoryGroup(title: "剧集", subs: [
                     CategorySub(name: "国产剧", type: 13),
                     CategorySub(name: "香港剧", type: 14),
                     CategorySub(name: "韩国剧", type: 15),
@@ -177,7 +177,7 @@ enum APIPreset: String, CaseIterable, Identifiable {
                     CategorySub(name: "战争片", type: 16),
                     CategorySub(name: "惊悚片", type: 17)
                 ]),
-                CategoryGroup(title: "电视剧", subs: [
+                CategoryGroup(title: "剧集", subs: [
                     CategorySub(name: "国产剧", type: 26),
                     CategorySub(name: "香港剧", type: 27),
                     CategorySub(name: "韩国剧", type: 28),
@@ -244,9 +244,9 @@ enum VideoAPI {
         categories.first(where: { $0.title == "电影" })?.subs.first?.type
     }
 
-    /// 当前线路的电视剧子分类（用于热播榜）
+    /// 当前线路的剧集子分类（用于热播榜）
     static var tvType: Int? {
-        categories.first(where: { $0.title == "电视剧" })?.subs.first?.type
+        categories.first(where: { $0.title == "剧集" })?.subs.first?.type
     }
 
     struct ListResult {
@@ -386,6 +386,7 @@ enum VideoAPI {
             typeName: stringValue(dict["type_name"]),
             year: stringValue(dict["vod_year"]),
             area: stringValue(dict["vod_area"]),
+            lang: stringValue(dict["vod_lang"]),
             score: stringValue(dict["vod_score"]),
             actor: stringValue(dict["vod_actor"]),
             director: stringValue(dict["vod_director"]),

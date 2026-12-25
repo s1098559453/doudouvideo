@@ -14,6 +14,8 @@ struct VideoItem: Identifiable, Codable, Hashable {
     var director: String
     var content: String
     var playGroups: [PlayGroup]
+    /// 该条目来自哪条接口线路（搜索聚合时记录，用于详情/播放时走同一条线路）
+    var sourceBase: String?
 
     init(
         id: Int,
@@ -27,7 +29,8 @@ struct VideoItem: Identifiable, Codable, Hashable {
         actor: String = "",
         director: String = "",
         content: String = "",
-        playGroups: [PlayGroup] = []
+        playGroups: [PlayGroup] = [],
+        sourceBase: String? = nil
     ) {
         self.id = id
         self.name = name
@@ -41,6 +44,7 @@ struct VideoItem: Identifiable, Codable, Hashable {
         self.director = director
         self.content = content
         self.playGroups = playGroups
+        self.sourceBase = sourceBase
     }
 
     var displayScore: String {

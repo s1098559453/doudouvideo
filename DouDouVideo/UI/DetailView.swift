@@ -313,10 +313,13 @@ struct DetailView: View {
 
     @MainActor
     private func load() async {
-        if let full = try? await VideoAPI.detail(id: video.id) {
-            detail = full
-            if let historyItem = history.item(for: full), !full.playGroups.isEmpty {
-                groupIndex = min(historyItem.groupIndex, full.playGroups.count - 1)
+        let base = video.sourceBase ?? VideoAPI.baseURL
+        if let full = try? await VideoAPI.detail(id: video.id, base: base) {
+            var copy = full
+            copy.sourceBase = base
+            detail = copy
+            if let historyItem = history.item(for: copy), !copy.playGroups.isEmpty {
+                groupIndex = min(historyItem.groupIndex, copy.playGroups.count - 1)
             }
         }
 

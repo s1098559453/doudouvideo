@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 """Generate DouDouVideo.xcodeproj (project.pbxproj + shared scheme) from the source tree.
 
 Deterministic IDs so repeated runs produce identical output. Run from repo root:
@@ -12,7 +12,7 @@ PROJECT = "DouDouVideo"
 APP = "DouDouVideo"
 BUNDLE_ID = "com.doudou.video"
 DEPLOYMENT_TARGET = "15.0"
-MARKETING_VERSION = "1.0.0"
+MARKETING_VERSION = "1.0.1"
 BUILD_NUMBER = "1"
 
 
@@ -427,3 +427,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

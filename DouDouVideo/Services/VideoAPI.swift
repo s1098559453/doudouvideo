@@ -62,20 +62,86 @@ enum VideoAPI {
         return try await requestList(query: query)
     }
 
+    /// 聚合全部线路搜索：当前线路优先，其它线路兜底；不忽略关键词的源做本地过滤
     static func search(keyword: String, page: Int = 1) async throws -> ListResult {
-        let encoded = keyword.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? keyword
-        return try await requestList(query: "ac=videolist&wd=\(encoded)&pg=\(page)")
+        let trimmed = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            return ListResult(items: [], page: 1, pageCount: 1)
+        }
+
+        let selected = baseURL
+        var ordered: [String] = [selected]
+        for preset in APIPreset.allCases where preset.rawValue != selected {
+            ordered.append(preset.rawValue)
+        }
+
+        var resultsByBase: [String: [VideoItem]] = [:]
+        await withTaskGroup(of: (String, [VideoItem]).self) { group in
+            for base in ordered {
+                group.addTask {
+                    let items = await searchOne(keyword: trimmed, base: base)
+                    return (base, items)
+                }
+            }
+            for await pair in group {
+                resultsByBase[pair.0] = pair.1
+            }
+        }
+
+        var collected: [VideoItem] = []
+        var seenNames = Set<String>()
+        for base in ordered {
+            for item in resultsByBase[base] ?? [] {
+                let key = item.name.lowercased()
+                if seenNames.contains(key) { continue }
+                seenNames.insert(key)
+                var copy = item
+                copy.sourceBase = base
+                collected.append(copy)
+                if collected.count >= 80 { break }
+            }
+            if collected.count >= 80 { break }
+        }
+
+        return ListResult(items: collected, page: 1, pageCount: 1)
     }
 
-    static func detail(id: Int) async throws -> VideoItem? {
-        let result = try await requestList(query: "ac=videolist&ids=\(id)")
+    /// 单条线路搜索：先走 wd 精准搜索，若该线路忽略 wd（返回最新列表）则多页本地过滤
+    private static func searchOne(keyword: String, base: String) async -> [VideoItem] {
+        let encoded = keyword.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? keyword
+
+        if let first = try? await requestList(query: "ac=videolist&wd=\(encoded)&pg=1", base: base) {
+            let matched = first.items.filter { matches($0, keyword: keyword) }
+            if !matched.isEmpty { return matched }
+
+            var local: [VideoItem] = []
+            for page in 2...4 {
+                if let pageResult = try? await requestList(query: "ac=videolist&pg=\(page)", base: base) {
+                    local.append(contentsOf: pageResult.items.filter { matches($0, keyword: keyword) })
+                }
+            }
+            return local
+        }
+
+        return []
+    }
+
+    private static func matches(_ item: VideoItem, keyword: String) -> Bool {
+        item.name.localizedCaseInsensitiveContains(keyword)
+            || item.actor.localizedCaseInsensitiveContains(keyword)
+            || item.typeName.localizedCaseInsensitiveContains(keyword)
+    }
+
+    static func detail(id: Int, base: String? = nil) async throws -> VideoItem? {
+        let result = try await requestList(query: "ac=videolist&ids=\(id)", base: base)
         return result.items.first
     }
 
     // MARK: - 网络请求
 
-    private static func requestList(query: String) async throws -> ListResult {
-        guard let url = URL(string: baseURL + "?" + query) else {
+    private static func requestList(query: String, base: String? = nil) async throws -> ListResult {
+        let target = base ?? baseURL
+        guard let url = URL(string: target + "?" + query) else {
             throw VideoAPIError.invalidURL
         }
 

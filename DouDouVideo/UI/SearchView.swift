@@ -202,6 +202,13 @@ struct SearchView: View {
 
     private var resultsView: some View {
         ScrollView(showsIndicators: false) {
+            Text("已聚合全部线路，共 \(results.count) 个结果")
+                .font(.system(size: 11))
+                .foregroundColor(DDVTheme.textSecondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16)
+                .padding(.top, 6)
+
             LazyVGrid(columns: columns, spacing: 14) {
                 ForEach(results) { item in
                     NavigationLink(destination: DetailView(video: item)) {

@@ -25,6 +25,7 @@ struct PlayerView: View {
     @State private var selectedQualityID: String?
     @State private var preferredQualityHeight: Int?
     @State private var playbackToken = 0
+    @State private var autoOriented = false
 
     init(video: VideoItem, groupIndex: Int, episodeIndex: Int) {
         self.video = video
@@ -67,8 +68,9 @@ struct PlayerView: View {
 
     var body: some View {
         GeometryReader { geo in
-            let fullW = max(geo.size.width, geo.size.height)
-            let fullH = min(geo.size.width, geo.size.height)
+            let isPortraitMode = rotation == 0
+            let fullW = isPortraitMode ? geo.size.width : max(geo.size.width, geo.size.height)
+            let fullH = isPortraitMode ? geo.size.height : min(geo.size.width, geo.size.height)
             ZStack {
                 Color.black
                 PlayerSurface(player: model.player, holder: holder)
@@ -91,6 +93,17 @@ struct PlayerView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .AVPlayerItemDidPlayToEndTime)) { _ in
             playNext()
+        }
+        .onReceive(model.$currentItemChanged) { _ in
+            autoOriented = false
+        }
+        .onReceive(model.$presentationSize) { size in
+            guard !autoOriented, size.width > 0, size.height > 0 else { return }
+            autoOriented = true
+            // 竖版视频（短剧等）保持竖屏，横版视频自动横屏
+            withAnimation(.easeInOut(duration: 0.2)) {
+                rotation = size.height > size.width ? 0 : 90
+            }
         }
         .onReceive(model.$currentTime) { time in
             if !isDragging {
@@ -144,9 +157,9 @@ struct PlayerView: View {
                         bottomBar
                     }
                 }
-                .padding(.horizontal, 24)
-                .padding(.top, 10)
-                .padding(.bottom, 14)
+                .padding(.horizontal, rotation == 0 ? 16 : 24)
+                .padding(.top, rotation == 0 ? 46 : 10)
+                .padding(.bottom, rotation == 0 ? 26 : 14)
             }
         }
     }
@@ -228,26 +241,33 @@ struct PlayerView: View {
 
             Spacer()
 
-            topButton(title: activePanel == .quality ? "收起" : "画质", icon: "sparkles") {
+            topButton(title: activePanel == .quality ? "收起" : "画质", icon: "sparkles", compact: rotation == 0) {
                 togglePanel(.quality)
             }
 
             if groups.count > 1 {
-                topButton(title: activePanel == .sources ? "收起" : "源", icon: "square.stack") {
+                topButton(title: activePanel == .sources ? "收起" : "源", icon: "square.stack", compact: rotation == 0) {
                     togglePanel(.sources)
                 }
             }
 
             if !episodes.isEmpty {
-                topButton(title: activePanel == .episodes ? "收起" : "选集", icon: "list.bullet") {
+                topButton(title: activePanel == .episodes ? "收起" : "选集", icon: "list.bullet", compact: rotation == 0) {
                     togglePanel(.episodes)
                 }
             }
 
             Button {
                 withAnimation(.easeInOut(duration: 0.25)) {
-                    rotation = rotation == 90 ? -90 : 90
+                    if rotation == 0 {
+                        rotation = 90
+                    } else if rotation == 90 {
+                        rotation = -90
+                    } else {
+                        rotation = 0
+                    }
                 }
+                autoOriented = true
                 scheduleHide()
             } label: {
                 Image(systemName: "arrow.triangle.2.circlepath")
@@ -276,15 +296,17 @@ struct PlayerView: View {
         }
     }
 
-    private func topButton(title: String, icon: String, action: @escaping () -> Void) -> some View {
+    private func topButton(title: String, icon: String, compact: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 4) {
                 Image(systemName: icon)
-                Text(title)
+                if !compact {
+                    Text(title)
+                }
             }
             .font(.system(size: 12, weight: .semibold))
             .foregroundColor(.white)
-            .padding(.horizontal, 12)
+            .padding(.horizontal, compact ? 9 : 12)
             .frame(height: 34)
             .background(Color.white.opacity(0.14))
             .clipShape(Capsule())
@@ -646,6 +668,7 @@ struct PlayerView: View {
 
         qualityOptions = []
         selectedQualityID = nil
+        autoOriented = false
         sliderValue = 0
         history.record(video, groupIndex: groupIndex, episodeIndex: episodeIndex)
         controlsVisible = true
@@ -747,9 +770,12 @@ final class PlayerModel: ObservableObject {
     @Published var isPlaying = false
     @Published var currentTime: Double = 0
     @Published var duration: Double = 0
+    @Published var presentationSize: CGSize = .zero
+    @Published var currentItemChanged = 0
 
     private var timeControlCancellable: AnyCancellable?
     private var itemStatusCancellable: AnyCancellable?
+    private var presentationSizeCancellable: AnyCancellable?
     private var timeObserver: Any?
     private var pendingSeek: Double?
 
@@ -764,11 +790,14 @@ final class PlayerModel: ObservableObject {
         currentTime = startAt
         duration = 0
         pendingSeek = startAt > 0.5 ? startAt : nil
+        presentationSize = .zero
+        currentItemChanged += 1
 
         let item = AVPlayerItem(url: url)
         player.replaceCurrentItem(with: item)
         observeTimeControl()
         observeTime()
+        observePresentationSize(of: item)
 
         itemStatusCancellable = item.publisher(for: \.status)
             .receive(on: DispatchQueue.main)
@@ -792,6 +821,32 @@ final class PlayerModel: ObservableObject {
             }
 
         player.play()
+    }
+
+    private func observePresentationSize(of item: AVPlayerItem) {
+        presentationSizeCancellable = item.publisher(for: \.presentationSize)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] size in
+                guard let self = self, size.width > 0, size.height > 0 else { return }
+                self.presentationSize = size
+            }
+
+        // 兜底：部分流 presentationSize 不可靠，直接读视频轨道尺寸（含旋转）
+        Task { [weak self] in
+            guard let tracks = try? await item.asset.loadTracks(withMediaType: .video),
+                  let track = tracks.first,
+                  let (naturalSize, transform) = try? await track.load(.naturalSize, .preferredTransform) else {
+                return
+            }
+            let transformed = naturalSize.applying(transform)
+            let size = CGSize(width: abs(transformed.width), height: abs(transformed.height))
+            await MainActor.run {
+                guard let self = self, size.width > 0, size.height > 0 else { return }
+                if self.presentationSize == .zero {
+                    self.presentationSize = size
+                }
+            }
+        }
     }
 
     private func observeTime() {
@@ -847,6 +902,7 @@ final class PlayerModel: ObservableObject {
         }
         timeControlCancellable?.cancel()
         itemStatusCancellable?.cancel()
+        presentationSizeCancellable?.cancel()
     }
 }
 

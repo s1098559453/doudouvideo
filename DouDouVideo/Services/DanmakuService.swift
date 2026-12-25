@@ -159,6 +159,8 @@ struct DanmakuOverlay: View {
     let comments: [DanmakuComment]
     let currentTime: Double
     let isPlaying: Bool
+    var fontSize: CGFloat = 14
+    var opacity: Double = 1.0
 
     @State private var active: [ActiveDanmaku] = []
     @State private var lastTime: Double = -1
@@ -180,9 +182,10 @@ struct DanmakuOverlay: View {
                         let elapsed = context.date.timeIntervalSince(item.start)
                         let progress = CGFloat(min(max(elapsed / 8.0, 0), 1))
                         Text(item.text)
-                            .font(.system(size: 14, weight: .medium))
+                            .font(.system(size: fontSize, weight: .medium))
                             .foregroundColor(item.color)
                             .shadow(color: .black.opacity(0.55), radius: 1)
+                            .opacity(opacity)
                             .fixedSize()
                             .position(
                                 x: geo.size.width + 60 - progress * (geo.size.width + 120),

@@ -32,6 +32,9 @@ struct PlayerView: View {
     @State private var showDanmakuInput = false
     @State private var danmakuInputText = ""
     @State private var startTime: Double
+    @State private var playbackRate: Double = 1.0
+    @State private var danmakuFontSize: CGFloat = 14
+    @State private var danmakuOpacity: Double = 0.9
 
     init(video: VideoItem, groupIndex: Int, episodeIndex: Int, startTime: Double = 0, initialDanmaku: [DanmakuComment] = []) {
         self.video = video
@@ -45,6 +48,8 @@ struct PlayerView: View {
         case episodes
         case sources
         case quality
+        case speed
+        case danmakuSettings
 
         var id: String { rawValue }
     }
@@ -83,7 +88,13 @@ struct PlayerView: View {
                 Color.black
                 PlayerSurface(player: model.player, holder: holder)
                 if showDanmaku {
-                    DanmakuOverlay(comments: danmaku, currentTime: model.currentTime, isPlaying: model.isPlaying)
+                    DanmakuOverlay(
+                        comments: danmaku,
+                        currentTime: model.currentTime,
+                        isPlaying: model.isPlaying,
+                        fontSize: danmakuFontSize,
+                        opacity: danmakuOpacity
+                    )
                 }
                 overlay(width: fullW)
                 if showDanmakuInput {
@@ -167,6 +178,10 @@ struct PlayerView: View {
                             qualityPanel
                         } else if activePanel == .episodes {
                             episodePanel
+                        } else if activePanel == .speed {
+                            speedPanel
+                        } else if activePanel == .danmakuSettings {
+                            danmakuSettingsPanel
                         }
                         bottomBar
                     }
@@ -436,7 +451,7 @@ struct PlayerView: View {
                     .frame(width: 46, alignment: .leading)
             }
 
-            HStack(spacing: 22) {
+            HStack(spacing: 14) {
                 Button {
                     playPrevious()
                 } label: {
@@ -469,6 +484,14 @@ struct PlayerView: View {
 
                 Spacer()
 
+                bottomTextButton(title: String(format: "%gx", playbackRate)) {
+                    togglePanel(.speed)
+                }
+
+                bottomTextButton(title: "片头/尾") {
+                    skipOutro()
+                }
+
                 Button {
                     danmakuInputText = ""
                     showDanmakuInput = true
@@ -487,6 +510,18 @@ struct PlayerView: View {
                 }
                 .buttonStyle(PlainButtonStyle())
 
+                Button {
+                    togglePanel(.danmakuSettings)
+                } label: {
+                    Image(systemName: "gearshape")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundColor(.white)
+                        .frame(width: 28, height: 28)
+                        .background(Color.white.opacity(0.16))
+                        .clipShape(Circle())
+                }
+                .buttonStyle(PlainButtonStyle())
+
                 if !episodes.isEmpty {
                     Text("\(episodeIndex + 1)/\(episodes.count)")
                         .font(.system(size: 12, weight: .medium))
@@ -499,6 +534,117 @@ struct PlayerView: View {
         .padding(.vertical, 10)
         .background(Color.black.opacity(0.45))
         .cornerRadius(14)
+    }
+
+    // MARK: - 底部小按钮 / 倍速 / 弹幕设置
+
+    private func bottomTextButton(title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundColor(.white)
+                .padding(.horizontal, 8)
+                .frame(height: 28)
+                .background(Color.white.opacity(0.16))
+                .clipShape(Capsule())
+        }
+        .buttonStyle(PlainButtonStyle())
+    }
+
+    private var speedPanel: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("倍速播放")
+                .font(.system(size: 13, weight: .bold))
+                .foregroundColor(.white)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach([0.5, 0.75, 1.0, 1.25, 1.5, 2.0], id: \.self) { rate in
+                        Button {
+                            selectRate(rate)
+                        } label: {
+                            Text(String(format: "%gx", rate))
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundColor(playbackRate == rate ? .white : DDVTheme.textSecondary)
+                                .padding(.horizontal, 12)
+                                .frame(height: 30)
+                                .background(playbackRate == rate ? DDVTheme.accent : DDVTheme.surface)
+                                .cornerRadius(8)
+                        }
+                        .buttonStyle(PlainButtonStyle())
+                    }
+                }
+            }
+        }
+        .padding(12)
+        .background(Color.black.opacity(0.62))
+        .cornerRadius(12)
+        .padding(.bottom, 8)
+    }
+
+    private var danmakuSettingsPanel: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("弹幕设置")
+                .font(.system(size: 13, weight: .bold))
+                .foregroundColor(.white)
+
+            HStack(spacing: 8) {
+                Text("字号")
+                    .font(.system(size: 12))
+                    .foregroundColor(DDVTheme.textSecondary)
+                ForEach([12.0, 14.0, 18.0], id: \.self) { size in
+                    Button {
+                        danmakuFontSize = CGFloat(size)
+                    } label: {
+                        Text(size == 12 ? "小" : (size == 14 ? "中" : "大"))
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundColor(danmakuFontSize == CGFloat(size) ? .white : DDVTheme.textSecondary)
+                            .padding(.horizontal, 12)
+                            .frame(height: 28)
+                            .background(danmakuFontSize == CGFloat(size) ? DDVTheme.accent : DDVTheme.surface)
+                            .cornerRadius(8)
+                    }
+                    .buttonStyle(PlainButtonStyle())
+                }
+            }
+
+            HStack(spacing: 8) {
+                Text("透明")
+                    .font(.system(size: 12))
+                    .foregroundColor(DDVTheme.textSecondary)
+                ForEach([0.4, 0.7, 1.0], id: \.self) { value in
+                    Button {
+                        danmakuOpacity = value
+                    } label: {
+                        Text(value == 0.4 ? "低" : (value == 0.7 ? "中" : "高"))
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundColor(danmakuOpacity == value ? .white : DDVTheme.textSecondary)
+                            .padding(.horizontal, 12)
+                            .frame(height: 28)
+                            .background(danmakuOpacity == value ? DDVTheme.accent : DDVTheme.surface)
+                            .cornerRadius(8)
+                    }
+                    .buttonStyle(PlainButtonStyle())
+                }
+            }
+        }
+        .padding(12)
+        .background(Color.black.opacity(0.62))
+        .cornerRadius(12)
+        .padding(.bottom, 8)
+    }
+
+    private func selectRate(_ rate: Double) {
+        playbackRate = rate
+        model.setRate(rate)
+        activePanel = nil
+        scheduleHide()
+    }
+
+    private func skipOutro() {
+        guard model.duration > 5 else { return }
+        model.seek(to: max(model.duration - 4, 0))
+        scheduleHide()
     }
 
     // MARK: - 发弹幕
@@ -863,6 +1009,14 @@ final class PlayerModel: ObservableObject {
     private var presentationSizeCancellable: AnyCancellable?
     private var timeObserver: Any?
     private var pendingSeek: Double?
+    private var preferredRate: Double = 1.0
+
+    func setRate(_ rate: Double) {
+        preferredRate = rate
+        if player.timeControlStatus != .paused {
+            player.rate = Float(rate)
+        }
+    }
 
     func load(urlString: String, startAt: Double = 0) {
         guard let url = URL(string: urlString) else {
@@ -906,6 +1060,9 @@ final class PlayerModel: ObservableObject {
             }
 
         player.play()
+        if preferredRate != 1.0 {
+            player.rate = Float(preferredRate)
+        }
     }
 
     private func observePresentationSize(of item: AVPlayerItem) {
@@ -965,6 +1122,9 @@ final class PlayerModel: ObservableObject {
     func togglePlay() {
         if player.timeControlStatus == .paused {
             player.play()
+            if preferredRate != 1.0 {
+                player.rate = Float(preferredRate)
+            }
         } else {
             player.pause()
         }

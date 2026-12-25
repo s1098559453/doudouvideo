@@ -274,12 +274,13 @@ struct DetailView: View {
     @State private var started = false
     @State private var danmaku: [DanmakuComment] = []
     @State private var danmakuTask: Int = 0
-    @State private var episodesExpanded = false
+    @State private var episodesSorted = false
 
     private enum DetailSheet: String, Identifiable {
         case source
         case share
         case danmaku
+        case episodes
 
         var id: String { rawValue }
     }
@@ -433,6 +434,8 @@ struct DetailView: View {
                 DanmakuInputSheet { content in
                     sendDanmaku(content)
                 }
+            case .episodes:
+                episodesSheet
             }
         }
     }
@@ -563,47 +566,126 @@ struct DetailView: View {
         .buttonStyle(PlainButtonStyle())
     }
 
-    // MARK: - 选集（点击展开 / 收起）
+    // MARK: - 选集（横排 + 全部剧集面板）
 
     private var episodesSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Button {
-                withAnimation(.easeInOut(duration: 0.2)) {
-                    episodesExpanded.toggle()
+            HStack {
+                Text("选集")
+                    .font(.system(size: 19, weight: .bold))
+                    .foregroundColor(DDVTheme.textPrimary)
+                Spacer()
+                Button {
+                    sheet = .episodes
+                } label: {
+                    HStack(spacing: 2) {
+                        Text("共\(episodes.count)集")
+                            .font(.system(size: 13))
+                            .foregroundColor(DDVTheme.textSecondary)
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 11))
+                            .foregroundColor(DDVTheme.textSecondary)
+                    }
                 }
-            } label: {
-                HStack {
-                    Text("选集")
-                        .font(.system(size: 19, weight: .bold))
+                .buttonStyle(PlainButtonStyle())
+            }
+            .padding(.horizontal, 16)
+
+            if episodes.isEmpty {
+                Text("暂无播放地址，请点“换源”")
+                    .font(.system(size: 12))
+                    .foregroundColor(DDVTheme.textSecondary)
+                    .padding(.horizontal, 16)
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(episodes.indices, id: \.self) { index in
+                            Button {
+                                selectEpisode(index)
+                            } label: {
+                                Text(episodes[index].name)
+                                    .font(.system(size: 14, weight: index == episodeIndex ? .semibold : .regular))
+                                    .foregroundColor(index == episodeIndex ? DDVTheme.accent : DDVTheme.textPrimary)
+                                    .lineLimit(1)
+                                    .frame(width: 96, height: 46)
+                                    .background(index == episodeIndex ? DDVTheme.chipSelectedBackground : DDVTheme.surface)
+                                    .cornerRadius(6)
+                            }
+                            .buttonStyle(PlainButtonStyle())
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                }
+            }
+        }
+    }
+
+    // MARK: - 全部剧集面板
+
+    private var orderedEpisodeIndices: [Int] {
+        if episodesSorted {
+            return episodes.indices.sorted {
+                episodes[$0].name.localizedStandardCompare(episodes[$1].name) == .orderedAscending
+            }
+        }
+        return Array(episodes.indices)
+    }
+
+    private var episodesSheet: some View {
+        ZStack {
+            DDVTheme.background.ignoresSafeArea()
+
+            VStack(spacing: 0) {
+                HStack(spacing: 8) {
+                    Text("全部剧集")
+                        .font(.system(size: 18, weight: .bold))
                         .foregroundColor(DDVTheme.textPrimary)
+                    Button {
+                        episodesSorted.toggle()
+                    } label: {
+                        Image(systemName: "arrow.up.arrow.down")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundColor(episodesSorted ? DDVTheme.accent : DDVTheme.textSecondary)
+                    }
+                    .buttonStyle(PlainButtonStyle())
+
                     Spacer()
-                    Image(systemName: episodesExpanded ? "chevron.up" : "chevron.down")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(DDVTheme.textSecondary)
+
+                    Button {
+                        sheet = nil
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundColor(DDVTheme.textSecondary)
+                    }
+                    .buttonStyle(PlainButtonStyle())
                 }
                 .padding(.horizontal, 16)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(PlainButtonStyle())
+                .padding(.vertical, 14)
 
-            if episodesExpanded {
+                Rectangle()
+                    .fill(Color.black.opacity(0.06))
+                    .frame(height: 0.5)
+
                 if episodes.isEmpty {
-                    Text("暂无播放地址，请点“换源”")
-                        .font(.system(size: 12))
+                    Text("暂无剧集")
+                        .font(.system(size: 13))
                         .foregroundColor(DDVTheme.textSecondary)
-                        .padding(.horizontal, 16)
+                        .padding(.top, 40)
                 } else {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(episodes.indices, id: \.self) { index in
+                    ScrollView(showsIndicators: false) {
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                            ForEach(orderedEpisodeIndices, id: \.self) { index in
                                 Button {
                                     selectEpisode(index)
+                                    sheet = nil
                                 } label: {
                                     Text(episodes[index].name)
-                                        .font(.system(size: 14, weight: index == episodeIndex ? .semibold : .regular))
+                                        .font(.system(size: 15, weight: index == episodeIndex ? .semibold : .regular))
                                         .foregroundColor(index == episodeIndex ? DDVTheme.accent : DDVTheme.textPrimary)
                                         .lineLimit(1)
-                                        .frame(width: 96, height: 46)
+                                        .frame(maxWidth: .infinity)
+                                        .frame(height: 52)
                                         .background(index == episodeIndex ? DDVTheme.chipSelectedBackground : DDVTheme.surface)
                                         .cornerRadius(6)
                                 }
@@ -611,6 +693,8 @@ struct DetailView: View {
                             }
                         }
                         .padding(.horizontal, 16)
+                        .padding(.top, 12)
+                        .padding(.bottom, 24)
                     }
                 }
             }

@@ -28,11 +28,17 @@ struct PlayerView: View {
     @State private var autoOriented = false
     @State private var danmaku: [DanmakuComment] = []
     @State private var danmakuTask = 0
+    @State private var showDanmaku = true
+    @State private var showDanmakuInput = false
+    @State private var danmakuInputText = ""
+    @State private var startTime: Double
 
-    init(video: VideoItem, groupIndex: Int, episodeIndex: Int) {
+    init(video: VideoItem, groupIndex: Int, episodeIndex: Int, startTime: Double = 0, initialDanmaku: [DanmakuComment] = []) {
         self.video = video
         _groupIndex = State(initialValue: groupIndex)
         _episodeIndex = State(initialValue: episodeIndex)
+        _startTime = State(initialValue: startTime)
+        _danmaku = State(initialValue: initialDanmaku)
     }
 
     private enum PlayerPanel: String, Identifiable {
@@ -76,8 +82,13 @@ struct PlayerView: View {
             ZStack {
                 Color.black
                 PlayerSurface(player: model.player, holder: holder)
-                DanmakuOverlay(comments: danmaku, currentTime: model.currentTime, isPlaying: model.isPlaying)
+                if showDanmaku {
+                    DanmakuOverlay(comments: danmaku, currentTime: model.currentTime, isPlaying: model.isPlaying)
+                }
                 overlay(width: fullW)
+                if showDanmakuInput {
+                    danmakuInputPanel
+                }
             }
             .frame(width: fullW, height: fullH)
             .rotationEffect(.degrees(rotation))
@@ -258,6 +269,11 @@ struct PlayerView: View {
                 topButton(title: activePanel == .episodes ? "收起" : "选集", icon: "list.bullet", compact: rotation == 0) {
                     togglePanel(.episodes)
                 }
+            }
+
+            topButton(title: showDanmaku ? "弹幕开" : "弹幕关", icon: "text.bubble", compact: rotation == 0) {
+                showDanmaku.toggle()
+                scheduleHide()
             }
 
             Button {
@@ -453,6 +469,24 @@ struct PlayerView: View {
 
                 Spacer()
 
+                Button {
+                    danmakuInputText = ""
+                    showDanmakuInput = true
+                    controlsVisible = true
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "text.bubble")
+                        Text("发弹幕")
+                    }
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 10)
+                    .frame(height: 28)
+                    .background(Color.white.opacity(0.16))
+                    .clipShape(Capsule())
+                }
+                .buttonStyle(PlainButtonStyle())
+
                 if !episodes.isEmpty {
                     Text("\(episodeIndex + 1)/\(episodes.count)")
                         .font(.system(size: 12, weight: .medium))
@@ -464,6 +498,41 @@ struct PlayerView: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .background(Color.black.opacity(0.45))
+        .cornerRadius(14)
+    }
+
+    // MARK: - 发弹幕
+
+    private var danmakuInputPanel: some View {
+        VStack(spacing: 12) {
+            Text("发弹幕")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundColor(.white)
+            TextField("说点什么…", text: $danmakuInputText)
+                .textFieldStyle(.roundedBorder)
+                .frame(width: 260)
+            HStack(spacing: 18) {
+                Button("取消") {
+                    showDanmakuInput = false
+                    danmakuInputText = ""
+                }
+                .foregroundColor(.white.opacity(0.8))
+
+                Button("发送") {
+                    let content = danmakuInputText.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !content.isEmpty {
+                        danmaku.append(DanmakuComment(id: UUID().uuidString, time: model.currentTime + 0.3, text: content, color: 16777215))
+                        danmaku.sort { $0.time < $1.time }
+                    }
+                    danmakuInputText = ""
+                    showDanmakuInput = false
+                }
+                .foregroundColor(DDVTheme.accent)
+            }
+            .font(.system(size: 14, weight: .semibold))
+        }
+        .padding(18)
+        .background(Color.black.opacity(0.85))
         .cornerRadius(14)
     }
 
@@ -668,11 +737,13 @@ struct PlayerView: View {
         playbackToken += 1
         let token = playbackToken
         let episodeURL = episode.url
+        let resumeAt = startTime
+        startTime = 0
 
         qualityOptions = []
         selectedQualityID = nil
         autoOriented = false
-        sliderValue = 0
+        sliderValue = resumeAt
         history.record(video, groupIndex: groupIndex, episodeIndex: episodeIndex)
         controlsVisible = true
         scheduleHide()
@@ -685,7 +756,7 @@ struct PlayerView: View {
             let chosen = preferredQuality(from: options) ?? options.first
             let playURL = chosen?.url ?? episodeURL
             selectedQualityID = chosen?.id
-            model.load(urlString: playURL, startAt: 0)
+            model.load(urlString: playURL, startAt: resumeAt)
         }
 
         // 加载弹幕

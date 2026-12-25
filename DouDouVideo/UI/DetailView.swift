@@ -8,6 +8,7 @@ struct PlaybackRequest: Identifiable {
     let video: VideoItem
     let groupIndex: Int
     let episodeIndex: Int
+    var startTime: Double = 0
 }
 
 /// 分享面板
@@ -74,6 +75,8 @@ struct InlinePlayerView: View {
     @State private var controlsVisible = true
     @State private var isDragging = false
     @State private var sliderValue: Double = 0
+    @State private var dragStartTime: Double?
+    @State private var seekPreview: Double?
 
     var body: some View {
         ZStack {
@@ -103,6 +106,23 @@ struct InlinePlayerView: View {
                         controlsVisible.toggle()
                     }
                 }
+                .gesture(dragSeekGesture)
+
+            if let preview = seekPreview {
+                VStack(spacing: 4) {
+                    Image(systemName: preview >= (dragStartTime ?? 0) ? "forward.fill" : "backward.fill")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundColor(.white)
+                    Text("\(formatTime(preview)) / \(formatTime(model.duration))")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundColor(.white)
+                        .monospacedDigit()
+                }
+                .padding(.horizontal, 18)
+                .padding(.vertical, 10)
+                .background(Color.black.opacity(0.6))
+                .cornerRadius(12)
+            }
 
             if model.failed {
                 VStack(spacing: 8) {
@@ -194,6 +214,31 @@ struct InlinePlayerView: View {
         }
     }
 
+    private var dragSeekGesture: some Gesture {
+        DragGesture(minimumDistance: 14)
+            .onChanged { value in
+                guard !model.failed, model.duration > 0 else { return }
+                if dragStartTime == nil {
+                    dragStartTime = model.currentTime
+                }
+                let width = max(UIScreen.main.bounds.width, 1)
+                let delta = Double(value.translation.width / width) * 120
+                let target = min(max((dragStartTime ?? 0) + delta, 0), model.duration)
+                sliderValue = target
+                seekPreview = target
+                isDragging = true
+            }
+            .onEnded { _ in
+                guard isDragging else { return }
+                if let target = seekPreview {
+                    model.seek(to: target)
+                }
+                isDragging = false
+                dragStartTime = nil
+                seekPreview = nil
+            }
+    }
+
     private func formatTime(_ seconds: Double) -> String {
         guard seconds.isFinite, seconds > 0 else { return "00:00" }
         let total = Int(seconds)
@@ -229,13 +274,10 @@ struct DetailView: View {
     @State private var started = false
     @State private var danmaku: [DanmakuComment] = []
     @State private var danmakuTask: Int = 0
-    @State private var qualityVariants: [QualityOption] = []
-    @State private var selectedVariantID: String?
-    @State private var currentPlayURL: String?
+    @State private var episodesExpanded = false
 
     private enum DetailSheet: String, Identifiable {
         case source
-        case quality
         case share
         case danmaku
 
@@ -283,25 +325,6 @@ struct DetailView: View {
         return episodes[min(episodeIndex, episodes.count - 1)]
     }
 
-    private var qualityEpisodeIndices: [Int] {
-        guard episodes.count >= 2, episodes.count <= 8 else { return [] }
-        let indices = episodes.indices.filter { QualityParser.isQualityLabel(episodes[$0].name) }
-        return indices.count >= 1 ? indices : []
-    }
-
-    private var qualityLabelText: String {
-        if let episode = currentEpisode, QualityParser.isQualityLabel(episode.name) {
-            return episode.name
-        }
-        if let id = selectedVariantID, let option = qualityVariants.first(where: { $0.id == id }) {
-            return option.label
-        }
-        if let first = qualityVariants.first {
-            return first.label
-        }
-        return "画质"
-    }
-
     var body: some View {
         ZStack {
             DDVTheme.background.ignoresSafeArea()
@@ -315,8 +338,16 @@ struct DetailView: View {
                         dismiss()
                     },
                     onFullscreen: {
+                        let resumeTime = inlineModel.currentTime
                         inlineModel.player.pause()
-                        cover = .player(PlaybackRequest(video: current, groupIndex: groupIndex, episodeIndex: episodeIndex))
+                        cover = .player(
+                            PlaybackRequest(
+                                video: current,
+                                groupIndex: groupIndex,
+                                episodeIndex: episodeIndex,
+                                startTime: resumeTime
+                            )
+                        )
                     }
                 )
                 .frame(height: UIScreen.main.bounds.width * 9 / 16)
@@ -332,7 +363,9 @@ struct DetailView: View {
                         PlayerView(
                             video: request.video,
                             groupIndex: request.groupIndex,
-                            episodeIndex: request.episodeIndex
+                            episodeIndex: request.episodeIndex,
+                            startTime: request.startTime,
+                            initialDanmaku: danmaku
                         )
                         .environmentObject(history)
                     case .related(let video):
@@ -372,18 +405,18 @@ struct DetailView: View {
                     }
                     .padding(.bottom, 30)
                 }
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 30)
+                        .onEnded { value in
+                            if value.translation.width > 90 && abs(value.translation.height) < 70 {
+                                inlineModel.stop()
+                                dismiss()
+                            }
+                        }
+                )
             }
         }
         .navigationBarHidden(true)
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 30)
-                .onEnded { value in
-                    if value.translation.width > 90 && abs(value.translation.height) < 70 {
-                        inlineModel.stop()
-                        dismiss()
-                    }
-                }
-        )
         .onAppear {
             Task { await load() }
         }
@@ -394,8 +427,6 @@ struct DetailView: View {
             switch item {
             case .source:
                 sourceSheet
-            case .quality:
-                qualitySheet
             case .share:
                 ShareSheet(items: ["\(current.name) - 豆豆视频"])
             case .danmaku:
@@ -532,57 +563,55 @@ struct DetailView: View {
         .buttonStyle(PlainButtonStyle())
     }
 
-    // MARK: - 选集 + 画质
+    // MARK: - 选集（点击展开 / 收起）
 
     private var episodesSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("选集")
-                    .font(.system(size: 19, weight: .bold))
-                    .foregroundColor(DDVTheme.textPrimary)
-                Spacer()
-                Button {
-                    Task { await loadVariants() }
-                    sheet = .quality
-                } label: {
-                    HStack(spacing: 2) {
-                        Text(qualityLabelText)
-                            .font(.system(size: 13))
-                            .foregroundColor(DDVTheme.textSecondary)
-                            .lineLimit(1)
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 11))
-                            .foregroundColor(DDVTheme.textSecondary)
-                    }
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    episodesExpanded.toggle()
                 }
-                .buttonStyle(PlainButtonStyle())
+            } label: {
+                HStack {
+                    Text("选集")
+                        .font(.system(size: 19, weight: .bold))
+                        .foregroundColor(DDVTheme.textPrimary)
+                    Spacer()
+                    Image(systemName: episodesExpanded ? "chevron.up" : "chevron.down")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundColor(DDVTheme.textSecondary)
+                }
+                .padding(.horizontal, 16)
+                .contentShape(Rectangle())
             }
-            .padding(.horizontal, 16)
+            .buttonStyle(PlainButtonStyle())
 
-            if episodes.isEmpty {
-                Text("暂无播放地址，请点“换源”")
-                    .font(.system(size: 12))
-                    .foregroundColor(DDVTheme.textSecondary)
-                    .padding(.horizontal, 16)
-            } else {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(episodes.indices, id: \.self) { index in
-                            Button {
-                                selectEpisode(index)
-                            } label: {
-                                Text(episodes[index].name)
-                                    .font(.system(size: 14, weight: index == episodeIndex ? .semibold : .regular))
-                                    .foregroundColor(index == episodeIndex ? DDVTheme.accent : DDVTheme.textPrimary)
-                                    .lineLimit(1)
-                                    .frame(width: 96, height: 46)
-                                    .background(index == episodeIndex ? DDVTheme.chipSelectedBackground : DDVTheme.surface)
-                                    .cornerRadius(6)
+            if episodesExpanded {
+                if episodes.isEmpty {
+                    Text("暂无播放地址，请点“换源”")
+                        .font(.system(size: 12))
+                        .foregroundColor(DDVTheme.textSecondary)
+                        .padding(.horizontal, 16)
+                } else {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(episodes.indices, id: \.self) { index in
+                                Button {
+                                    selectEpisode(index)
+                                } label: {
+                                    Text(episodes[index].name)
+                                        .font(.system(size: 14, weight: index == episodeIndex ? .semibold : .regular))
+                                        .foregroundColor(index == episodeIndex ? DDVTheme.accent : DDVTheme.textPrimary)
+                                        .lineLimit(1)
+                                        .frame(width: 96, height: 46)
+                                        .background(index == episodeIndex ? DDVTheme.chipSelectedBackground : DDVTheme.surface)
+                                        .cornerRadius(6)
+                                }
+                                .buttonStyle(PlainButtonStyle())
                             }
-                            .buttonStyle(PlainButtonStyle())
                         }
+                        .padding(.horizontal, 16)
                     }
-                    .padding(.horizontal, 16)
                 }
             }
         }
@@ -764,85 +793,6 @@ struct DetailView: View {
         }
     }
 
-    // MARK: - 画质选择
-
-    private var qualitySheet: some View {
-        ZStack {
-            DDVTheme.background.ignoresSafeArea()
-
-            VStack(spacing: 0) {
-                Text("画质选择")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundColor(DDVTheme.textPrimary)
-                    .padding(.vertical, 14)
-
-                Rectangle()
-                    .fill(Color.black.opacity(0.06))
-                    .frame(height: 0.5)
-
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 14) {
-                        if !qualityEpisodeIndices.isEmpty {
-                            Text("片源画质")
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundColor(DDVTheme.textSecondary)
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 8) {
-                                    ForEach(qualityEpisodeIndices, id: \.self) { index in
-                                        Button {
-                                            selectEpisode(index)
-                                            sheet = nil
-                                        } label: {
-                                            Text(episodes[index].name)
-                                                .font(.system(size: 14, weight: index == episodeIndex ? .semibold : .regular))
-                                                .foregroundColor(index == episodeIndex ? DDVTheme.accent : DDVTheme.textPrimary)
-                                                .padding(.horizontal, 14)
-                                                .frame(height: 36)
-                                                .background(index == episodeIndex ? DDVTheme.chipSelectedBackground : DDVTheme.surface)
-                                                .cornerRadius(8)
-                                        }
-                                        .buttonStyle(PlainButtonStyle())
-                                    }
-                                }
-                            }
-                        }
-
-                        if !qualityVariants.isEmpty {
-                            Text("清晰度")
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundColor(DDVTheme.textSecondary)
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 8) {
-                                    ForEach(qualityVariants) { option in
-                                        Button {
-                                            selectQuality(option)
-                                        } label: {
-                                            Text(option.label)
-                                                .font(.system(size: 14, weight: selectedVariantID == option.id ? .semibold : .regular))
-                                                .foregroundColor(selectedVariantID == option.id ? DDVTheme.accent : DDVTheme.textPrimary)
-                                                .padding(.horizontal, 14)
-                                                .frame(height: 36)
-                                                .background(selectedVariantID == option.id ? DDVTheme.chipSelectedBackground : DDVTheme.surface)
-                                                .cornerRadius(8)
-                                        }
-                                        .buttonStyle(PlainButtonStyle())
-                                    }
-                                }
-                            }
-                        }
-
-                        if qualityEpisodeIndices.isEmpty && qualityVariants.isEmpty {
-                            Text("当前线路单一画质")
-                                .font(.system(size: 13))
-                                .foregroundColor(DDVTheme.textSecondary)
-                        }
-                    }
-                    .padding(16)
-                }
-            }
-        }
-    }
-
     // MARK: - 数据
 
     @MainActor
@@ -887,9 +837,6 @@ struct DetailView: View {
     private func playCurrent() {
         guard let episode = currentEpisode else { return }
         history.record(current, groupIndex: groupIndex, episodeIndex: episodeIndex)
-        qualityVariants = []
-        selectedVariantID = nil
-        currentPlayURL = episode.url
         inlineModel.load(urlString: episode.url, startAt: 0)
         loadDanmaku(for: episode)
     }
@@ -917,21 +864,6 @@ struct DetailView: View {
         danmaku.sort { $0.time < $1.time }
     }
 
-    @MainActor
-    private func loadVariants() async {
-        guard let episode = currentEpisode else {
-            qualityVariants = []
-            return
-        }
-        let options = await QualityParser.fetchQualities(episodeURL: episode.url)
-        qualityVariants = options
-        if let currentURL = currentPlayURL, let matched = options.first(where: { $0.url == currentURL }) {
-            selectedVariantID = matched.id
-        } else {
-            selectedVariantID = options.first?.id
-        }
-    }
-
     private func selectEpisode(_ index: Int) {
         guard index != episodeIndex, index < episodes.count else { return }
         episodeIndex = index
@@ -944,13 +876,5 @@ struct DetailView: View {
         episodeIndex = preferredEpisodeIndex(in: groups[index])
         sheet = nil
         playCurrent()
-    }
-
-    private func selectQuality(_ option: QualityOption) {
-        let resume = inlineModel.currentTime
-        selectedVariantID = option.id
-        currentPlayURL = option.url
-        inlineModel.load(urlString: option.url, startAt: resume)
-        sheet = nil
     }
 }

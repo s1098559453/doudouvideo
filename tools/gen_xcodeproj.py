@@ -12,7 +12,7 @@ PROJECT = "DouDouVideo"
 APP = "DouDouVideo"
 BUNDLE_ID = "com.doudou.video"
 DEPLOYMENT_TARGET = "15.0"
-MARKETING_VERSION = "1.0.9"
+MARKETING_VERSION = "1.0.10"
 BUILD_NUMBER = "1"
 
 
